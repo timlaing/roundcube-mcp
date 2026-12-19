@@ -29,7 +29,9 @@ scripts/check.sh       # PHP syntax, manifest, roadmap issues, available tooling
 | `config-checks` | yamllint, markdownlint-cli2, actionlint, shellcheck     |
 
 Separate workflows: `Security` (gitleaks secret scan) and `Dependency review`
-on PRs. Not yet authorized (owner action): Codecov upload, SonarQube Cloud,
+on PRs. SonarCloud Automatic Analysis is active through the GitHub app
+(project `timlaing_roundcube-mcp`), so its quality gate also reports on PRs.
+Not yet authorized (owner action): Codecov upload, token-based Sonar scan,
 CodeRabbit/Copilot reviews - these are recorded placeholders, never fake
 passes.
 

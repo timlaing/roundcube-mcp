@@ -100,12 +100,18 @@ jobs:
       - name: YAML lint
         run: pipx run yamllint==1.38.0 .
       - name: Markdown lint
-        run: npx --yes markdownlint-cli2@0.25.0
+        run: |
+          set -euo pipefail
+          npm install --global --ignore-scripts --no-fund --no-audit markdownlint-cli2@0.25.0
+          markdownlint-cli2
       - name: GitHub Actions lint
         run: |
           set -euo pipefail
-          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
-          "$(go env GOPATH)/bin/actionlint"
+          version=v1.7.12
+          curl -fsSLo actionlint.tar.gz "https://github.com/rhysd/actionlint/releases/download/${version}/actionlint_${version#v}_linux_amd64.tar.gz"
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  actionlint.tar.gz" | sha256sum -c -
+          tar xzf actionlint.tar.gz actionlint
+          ./actionlint
       - name: Shell lint
         run: shellcheck scripts/*.sh
 

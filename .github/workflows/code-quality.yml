@@ -17,10 +17,13 @@ jobs:
           exit 1
 
   sonarqube:
-    name: sonarqube (pending SONAR_TOKEN)
+    name: sonarqube (scanner pending SONAR_TOKEN)
     runs-on: ubuntu-latest
+    # SonarCloud Automatic Analysis is already active through the GitHub app,
+    # so no token-based scan runs. Switching to CI-based analysis would need
+    # automatic analysis disabled, the real organization key and SONAR_TOKEN.
     steps:
       - name: Fail closed
         run: |
-          echo "Not implemented: import the repo in SonarQube Cloud, record the real project key and add SONAR_TOKEN (roadmap R01)." >&2
+          echo "Not implemented: automatic analysis is active; a token-based scanner would need SONAR_TOKEN and automatic analysis disabled (roadmap R01)." >&2
           exit 1
