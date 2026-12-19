@@ -11,7 +11,7 @@ COMPOSE=(docker compose -f dev/compose.yml)
 PROJECT_NAME="roundcube-mcp-dev"
 
 cleanup() {
-  if [ "${KEEP_ENV:-0}" = "1" ]; then
+  if [[ "${KEEP_ENV:-0}" = "1" ]]; then
     echo "KEEP_ENV=1: leaving the stack running ($PROJECT_NAME)"
   else
     "${COMPOSE[@]}" down -v --remove-orphans >/dev/null 2>&1 || true
@@ -80,7 +80,7 @@ python3 dev/seed-fixtures.py
 echo "== smoke test =="
 python3 dev/smoke-test.py
 
-if [ -x vendor/bin/phpunit ] && [ -d tests/Integration ]; then
+if [[ -x vendor/bin/phpunit && -d tests/Integration ]]; then
   echo "== integration PHPUnit suite =="
   vendor/bin/phpunit --testsuite integration --no-coverage
 fi
