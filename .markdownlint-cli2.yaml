@@ -9,4 +9,7 @@ ignores:
   - "vendor/**"
   - "node_modules/**"
   - ".opencode/**"
+  - ".venv/**"
   - "site/**"
+  # Imported implementation brief: kept verbatim, not reformatted.
+  - "docs/development/implementation-plan.md"

@@ -31,7 +31,7 @@ Milestone names are development stages. Actual releases use CalVer
 | R14 | Verify complete parity, security and compatibility              | R06, R08, R09, R10, R11, R12, R13 |
 | R15 | Complete v1.0 readiness and mandatory review integrations       | R14, R01                          |
 
-Live issue list: https://github.com/timlaing/roundcube-mcp/issues?q=label%3Aroadmap
+Live issue list: <https://github.com/timlaing/roundcube-mcp/issues?q=label%3Aroadmap>
 
 `scripts/check-roadmap.py` verifies one issue per ID, the `roadmap` label and
 a cycle-free dependency graph.

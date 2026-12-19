@@ -1,5 +1,7 @@
 # roundcube-mcp
 
+[![CI](https://github.com/timlaing/roundcube-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/timlaing/roundcube-mcp/actions/workflows/ci.yml)
+
 An open-source [MCP](https://modelcontextprotocol.io/) server plugin for
 [Roundcube](https://roundcube.net/) webmail, so AI clients can read and
 organize mail on your own server under your own permissions.

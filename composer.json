@@ -36,9 +36,15 @@
   },
   "scripts": {
     "lint": "phpcs",
-    "analyse": "phpstan analyse",
-    "test": "phpunit",
-    "test:coverage": "phpunit --coverage-clover coverage.xml"
+    "lint:fix": "phpcbf",
+    "analyse": "phpstan analyse --no-progress",
+    "test": "phpunit --no-coverage",
+    "test:coverage": "phpunit --coverage-text",
+    "check": [
+      "@lint",
+      "@analyse",
+      "@test"
+    ]
   },
   "config": {
     "sort-packages": true

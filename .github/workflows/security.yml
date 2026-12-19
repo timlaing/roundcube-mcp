@@ -13,25 +13,19 @@ permissions:
 
 jobs:
   secret-scan:
-    name: secret-scan (not configured until R01)
+    name: secret-scan
     runs-on: ubuntu-latest
-    # R01 adds a verified scanner (Gitleaks or equivalent). Do not fake a pass.
-    if: false
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
     steps:
-      - run: echo "Secret scanning is not configured yet (roadmap R01)."
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7  # v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-  composer-audit:
-    name: composer-audit (not configured until R01)
-    runs-on: ubuntu-latest
-    # R01 adds composer audit against the generated lock file.
-    if: false
-    steps:
-      - run: echo "Composer audit is not configured yet (roadmap R01)."
-
-  codeql:
-    name: codeql (verify PHP support in R01)
-    runs-on: ubuntu-latest
-    # R01 verifies CodeQL PHP availability before enabling; no unsupported language.
-    if: false
-    steps:
-      - run: echo "CodeQL is not configured yet (roadmap R01)."
+  # CodeQL is not added: it does not support PHP. Static analysis is covered by
+  # PHPStan (CI) and SonarQube Cloud once authorized (roadmap R01).
