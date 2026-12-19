@@ -1,0 +1,17 @@
+name: Labeler
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  label:
+    name: labeler (optional, not configured until R01)
+    runs-on: ubuntu-latest
+    # Optional metadata-only workflow. Enable only if genuinely useful and
+    # with a verified actions/labeler pin; never check out PR code here.
+    if: false
+    steps:
+      - run: echo "Path-based labelling is optional and not configured yet (roadmap R01)."

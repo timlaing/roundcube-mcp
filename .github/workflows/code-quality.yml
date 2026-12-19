@@ -1,0 +1,24 @@
+name: Code quality
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  codecov:
+    name: codecov (not configured until R01)
+    runs-on: ubuntu-latest
+    # R01 enables coverage upload after PHPUnit and a real coverage report exist.
+    if: false
+    steps:
+      - run: echo "Codecov is not configured yet (roadmap R01)."
+
+  sonarqube:
+    name: sonarqube (not configured until R01)
+    runs-on: ubuntu-latest
+    # R01 enables the SonarQube Cloud scan once the project key is assigned.
+    if: false
+    steps:
+      - run: echo "SonarQube Cloud is not configured yet (roadmap R01)."

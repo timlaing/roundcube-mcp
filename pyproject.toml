@@ -1,0 +1,16 @@
+[project]
+name = "roundcube-mcp-docs"
+version = "0.0.0"
+description = "Documentation and development tooling for roundcube-mcp (not runtime code)."
+requires-python = ">=3.10"
+dependencies = [
+    "mkdocs-material>=9.5",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.uv]
+# uv.lock is generated from real resolution once docs deps are installed (R12).
+# Never hand-write a lock file.

@@ -1,0 +1,18 @@
+name: Dependency review
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dependency-review:
+    name: dependency-review (not configured until R01)
+    runs-on: ubuntu-latest
+    # R01 enables this with a verified actions/dependency-review-action pin,
+    # a real severity/licence policy and the dependency graph enabled.
+    if: false
+    steps:
+      - run: echo "Dependency review is not configured yet (roadmap R01)."

@@ -1,0 +1,25 @@
+name: Docs
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: docs-build (not implemented until R12)
+    runs-on: ubuntu-latest
+    # R12 implements the strict MkDocs build (uv run mkdocs build --strict).
+    if: false
+    steps:
+      - run: echo "Docs build arrives in R12."
+
+  deploy:
+    name: docs-deploy (not implemented until R12)
+    runs-on: ubuntu-latest
+    # R12 adds the authorized main-only Pages deployment with
+    # pages:write / id-token:write only on the deploy job.
+    if: false
+    steps:
+      - run: echo "Pages deployment arrives in R12."

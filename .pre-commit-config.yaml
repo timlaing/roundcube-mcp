@@ -1,0 +1,17 @@
+# Fast local hooks. Upstream hook repositories are pinned to verified
+# revisions in R01; only local system hooks are used in the scaffold.
+minimum_pre_commit_version: "3.7.0"
+repos:
+  - repo: local
+    hooks:
+      - id: php-syntax
+        name: PHP syntax (php -l)
+        entry: php -l
+        language: system
+        types: [php]
+      - id: composer-validate
+        name: Composer manifest
+        entry: composer validate --strict --no-check-publish
+        language: system
+        files: ^composer\.json$
+        pass_filenames: false

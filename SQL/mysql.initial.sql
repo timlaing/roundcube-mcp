@@ -1,0 +1,9 @@
+-- roundcube_mcp initial schema (MySQL/MariaDB)
+--
+-- Scaffold placeholder (roadmap R00). Tables are introduced by their owning
+-- roadmap issues: OAuth clients/grants/tokens (R04), backend credentials and
+-- policy (R05), activity and user settings (R06).
+--
+-- This file intentionally creates nothing yet; do not add fake migrations.
+-- Use the Roundcube table prefix conventions and parameterized access from
+-- src/Storage/Repository once real migrations land.

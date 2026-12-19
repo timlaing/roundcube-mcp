@@ -1,0 +1,33 @@
+# Local AI tooling configuration (OpenCode). Kept out of version control.
+.opencode
+
+# Composer
+/vendor/
+
+# Node
+node_modules/
+
+# Documentation tooling
+/site/
+.venv/
+__pycache__/
+*.py[cod]
+
+# Test and coverage artifacts
+/coverage.xml
+/.coverage
+/coverage/
+.phpunit.cache/
+.phpunit.result.cache
+/build/
+
+# Logs
+*.log
+
+# Local configuration and secrets
+config.inc.php
+.env
+*.key
+
+# OS / editor
+.DS_Store

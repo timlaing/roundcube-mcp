@@ -1,0 +1,46 @@
+{
+  "name": "timlaing/roundcube-mcp",
+  "description": "Open-source MCP server plugin for Roundcube webmail",
+  "type": "roundcube-plugin",
+  "license": "MIT",
+  "keywords": [
+    "roundcube",
+    "roundcube-plugin",
+    "mcp",
+    "model-context-protocol",
+    "imap",
+    "smtp"
+  ],
+  "authors": [
+    {
+      "name": "Tim Laing"
+    }
+  ],
+  "require": {
+    "php": ">=8.2"
+  },
+  "require-dev": {
+    "phpunit/phpunit": "^10.5",
+    "phpstan/phpstan": "^1.11",
+    "squizlabs/php_codesniffer": "^3.9"
+  },
+  "autoload": {
+    "psr-4": {
+      "RoundcubeMcp\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "RoundcubeMcp\\Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "lint": "phpcs",
+    "analyse": "phpstan analyse",
+    "test": "phpunit",
+    "test:coverage": "phpunit --coverage-clover coverage.xml"
+  },
+  "config": {
+    "sort-packages": true
+  }
+}

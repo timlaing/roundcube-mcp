@@ -1,0 +1,40 @@
+# Configuration
+
+!!! warning "Scaffold"
+The keys below are documented in `config.inc.php.dist` with safe defaults.
+They are consumed by roadmap R03-R06; none is active yet.
+
+All plugin settings use the `roundcube_mcp_` prefix. Roundcube keeps ownership
+of IMAP/SMTP hosts, TLS, database DSN, address books and login/MFA settings.
+
+| Key                                        | Default                  | Meaning                                    |
+| ------------------------------------------ | ------------------------ | ------------------------------------------ |
+| `roundcube_mcp_enabled`                    | `false`                  | Admin kill switch; plugin inert until true |
+| `roundcube_mcp_public_base_url`            | empty                    | Required HTTPS origin/path in production   |
+| `roundcube_mcp_read_only`                  | `true`                   | Deny all writes/sends even with old grants |
+| `roundcube_mcp_allow_send`                 | `false`                  | Independent sending control                |
+| `roundcube_mcp_allow_attachments`          | `false`                  | Attachment extraction/download             |
+| `roundcube_mcp_allow_contacts`             | `true`                   | Contacts tools (scoped separately)         |
+| `roundcube_mcp_credential_key_file`        | empty                    | Protected key file outside web root        |
+| `roundcube_mcp_oauth_key_dir`              | empty                    | Dedicated OAuth key material               |
+| `roundcube_mcp_access_token_ttl`           | `900`                    | Seconds                                    |
+| `roundcube_mcp_refresh_token_ttl`          | `2592000`                | 30 days, rotated                           |
+| `roundcube_mcp_authorization_code_ttl`     | `120`                    | Single use, S256 PKCE                      |
+| `roundcube_mcp_allowed_scopes`             | all scopes               | Admin ceiling, never auto-granted          |
+| `roundcube_mcp_default_folders`            | empty                    | No automatic folder grant                  |
+| `roundcube_mcp_hidden_folders`             | empty                    | Admin deny list, cannot be overridden      |
+| `roundcube_mcp_send_limit_per_hour`        | `10`                     | Per-user across clients; zero denies       |
+| `roundcube_mcp_page_size_default` / `_max` | `25` / `100`             | Response bounds                            |
+| `roundcube_mcp_max_batch_messages`         | `25`                     | Mutation bound                             |
+| `roundcube_mcp_max_body_bytes`             | `262144`                 | Visible truncation                         |
+| `roundcube_mcp_max_attachment_bytes`       | `5242880`                | Conservative default                       |
+| `roundcube_mcp_max_attachment_text_bytes`  | `131072`                 | Text extraction bound                      |
+| `roundcube_mcp_text_attachment_types`      | `text/plain`, `text/csv` | Allowlist                                  |
+| `roundcube_mcp_max_request_bytes`          | `1048576`                | Input cap                                  |
+| `roundcube_mcp_request_timeout_seconds`    | `30`                     | Operation bound                            |
+| `roundcube_mcp_audit_retention_days`       | `90`                     | Activity retention                         |
+| `roundcube_mcp_trusted_proxies`            | empty                    | Explicit allowlist only                    |
+
+Invalid or missing critical settings fail closed. Secrets come from the
+environment or a permission-restricted file outside the web root, never from
+the committed sample.

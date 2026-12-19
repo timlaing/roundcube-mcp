@@ -1,0 +1,17 @@
+name: Release Drafter
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  update-release-draft:
+    name: release-drafter (not configured until R13)
+    runs-on: ubuntu-latest
+    # R13 enables this on trusted main pushes with a verified action pin and
+    # contents:write limited to this job. Draft only - never auto publish.
+    if: false
+    steps:
+      - run: echo "Release Drafter is not configured yet (roadmap R13)."

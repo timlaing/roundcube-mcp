@@ -1,0 +1,16 @@
+name: Scorecard
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  analysis:
+    name: scorecard (not configured until R01)
+    runs-on: ubuntu-latest
+    # R01 pins ossf/scorecard-action and enables least-privilege SARIF upload.
+    if: false
+    steps:
+      - run: echo "OpenSSF Scorecard is not configured yet (roadmap R01)."

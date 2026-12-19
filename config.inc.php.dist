@@ -1,0 +1,79 @@
+<?php
+
+/**
+ * roundcube_mcp configuration sample.
+ *
+ * Copy to config.inc.php in the plugin directory (or include it from the
+ * Roundcube configuration) and adjust. Every default below is the safe value:
+ * the plugin is disabled, and read-only once enabled.
+ *
+ * Roundcube owns IMAP/SMTP hosts, ports and TLS, the database DSN, address
+ * books, and login/MFA settings - this file never duplicates them.
+ *
+ * Scaffold (roadmap R00): keys are documented now and consumed by R03-R06.
+ */
+
+$config = [];
+
+// Admin kill switch. The plugin is inert unless enabled.
+$config['roundcube_mcp_enabled'] = false;
+
+// Required HTTPS origin/path of the MCP endpoint in production (OAuth).
+$config['roundcube_mcp_public_base_url'] = '';
+
+// Deny all write/send operations even if old grants permit them.
+$config['roundcube_mcp_read_only'] = true;
+
+// Independent sending control. Sending also needs per-app mail.send consent.
+$config['roundcube_mcp_allow_send'] = false;
+
+// Optional attachment extraction/download enablement.
+$config['roundcube_mcp_allow_attachments'] = false;
+
+// Contacts tools; scoped separately from mail.
+$config['roundcube_mcp_allow_contacts'] = true;
+
+// Protected encryption key file for stored backend credentials.
+// Must live outside the database and web root with restricted permissions.
+$config['roundcube_mcp_credential_key_file'] = '';
+
+// Dedicated OAuth key material directory (outside plugin/web root), if needed.
+$config['roundcube_mcp_oauth_key_dir'] = '';
+
+$config['roundcube_mcp_access_token_ttl'] = 900;       // seconds
+$config['roundcube_mcp_refresh_token_ttl'] = 2592000;  // 30 days
+$config['roundcube_mcp_authorization_code_ttl'] = 120;
+
+// Admin ceiling - never grants anything automatically.
+$config['roundcube_mcp_allowed_scopes'] = [
+    'mail.read',
+    'folders.read',
+    'mail.write',
+    'mail.send',
+    'folders.write',
+    'contacts.read',
+    'contacts.write',
+];
+
+// No automatic folder grant; consent explicitly selects folders.
+$config['roundcube_mcp_default_folders'] = [];
+
+// Admin deny list - cannot be overridden by users.
+$config['roundcube_mcp_hidden_folders'] = [];
+
+// Per-user hourly send cap across all clients; zero denies.
+$config['roundcube_mcp_send_limit_per_hour'] = 10;
+
+$config['roundcube_mcp_page_size_default'] = 25;
+$config['roundcube_mcp_page_size_max'] = 100;
+$config['roundcube_mcp_max_batch_messages'] = 25;
+$config['roundcube_mcp_max_body_bytes'] = 262144;
+$config['roundcube_mcp_max_attachment_bytes'] = 5242880;
+$config['roundcube_mcp_max_attachment_text_bytes'] = 131072;
+$config['roundcube_mcp_text_attachment_types'] = ['text/plain', 'text/csv'];
+$config['roundcube_mcp_max_request_bytes'] = 1048576;
+$config['roundcube_mcp_request_timeout_seconds'] = 30;
+$config['roundcube_mcp_audit_retention_days'] = 90;
+
+// Explicit allowlist only; empty means trust no forwarded headers.
+$config['roundcube_mcp_trusted_proxies'] = [];

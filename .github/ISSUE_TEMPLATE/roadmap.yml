@@ -1,0 +1,33 @@
+name: Roadmap change
+description: Propose a scope, dependency or acceptance change to an R00-R15 roadmap item
+labels: ["roadmap"]
+body:
+  - type: input
+    id: roadmap-id
+    attributes:
+      label: Roadmap ID
+      description: One or more R00-R15 IDs.
+      placeholder: "R07"
+    validations:
+      required: true
+  - type: textarea
+    id: change
+    attributes:
+      label: Proposed change
+      description: What should change in scope, dependencies or acceptance criteria?
+    validations:
+      required: true
+  - type: textarea
+    id: rationale
+    attributes:
+      label: Rationale
+      description: Why is this necessary? Reference the implementation plan sections.
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: Impact
+      description: Which issues, PRs, milestones or security boundaries are affected?
+    validations:
+      required: true

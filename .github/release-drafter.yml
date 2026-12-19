@@ -1,0 +1,40 @@
+name-template: "roundcube-mcp $RESOLVED_VERSION"
+tag-template: "$RESOLVED_VERSION"
+version-resolver:
+  major:
+    labels:
+      - "breaking"
+  minor:
+    labels:
+      - "feature"
+  patch:
+    labels:
+      - "fix"
+  default: patch
+# Releases use CalVer YYYY.MM.N. Release Drafter's version resolver is a
+# placeholder until R13 wires the CalVer numbering into the release workflow.
+categories:
+  - title: "Breaking changes"
+    labels:
+      - "breaking"
+  - title: "Features"
+    labels:
+      - "feature"
+  - title: "Fixes"
+    labels:
+      - "fix"
+  - title: "Internal"
+    labels:
+      - "internal"
+  - title: "Dependencies"
+    labels:
+      - "dependencies"
+exclude-labels:
+  - "skip-changelog"
+change-template: "- $TITLE (#$NUMBER) @$AUTHOR"
+template: |
+  ## Changes
+
+  $CHANGES
+
+  **Full changelog**: https://github.com/timlaing/roundcube-mcp/compare/$PREVIOUS_TAG...$RESOLVED_VERSION

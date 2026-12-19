@@ -1,0 +1,8 @@
+# Synthetic development environment (roadmap R02)
+#
+# Real pinned versions and services (Roundcube, IMAP, SMTP sink, DB) are added
+# in R02 after compatibility validation. Never point this at real mail or a
+# real Roundcube installation.
+name: roundcube-mcp-dev
+
+services: {}

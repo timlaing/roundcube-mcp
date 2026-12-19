@@ -1,0 +1,48 @@
+# Path-based PR labels (actions/labeler v5 format). The workflow is enabled in
+# R01 only if genuinely useful; this file is inert metadata until then.
+"area:core":
+  - changed-files:
+      - any-glob-to-any-file:
+          - "src/**"
+          - "roundcube_mcp.php"
+          - "SQL/**"
+
+"area:auth":
+  - changed-files:
+      - any-glob-to-any-file:
+          - "src/Auth/**"
+          - "src/Mcp/**"
+
+"area:mail":
+  - changed-files:
+      - any-glob-to-any-file:
+          - "src/Mail/**"
+
+"area:contacts":
+  - changed-files:
+      - any-glob-to-any-file:
+          - "src/Contacts/**"
+
+"area:ci":
+  - changed-files:
+      - any-glob-to-any-file:
+          - ".github/workflows/**"
+          - "composer.json"
+          - "scripts/**"
+          - "phpunit.xml.dist"
+          - "phpstan.neon.dist"
+          - "phpcs.xml.dist"
+
+"area:docs":
+  - changed-files:
+      - any-glob-to-any-file:
+          - "docs/**"
+          - "mkdocs.yml"
+          - "*.md"
+
+"area:release":
+  - changed-files:
+      - any-glob-to-any-file:
+          - "scripts/package.sh"
+          - "scripts/release-verify.sh"
+          - ".github/workflows/release.yml"

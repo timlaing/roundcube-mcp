@@ -1,0 +1,12 @@
+config:
+  # Long lines are normal in prose/tables.
+  MD013: false
+  # Inline HTML is used intentionally in docs.
+  MD033: false
+globs:
+  - "**/*.md"
+ignores:
+  - "vendor/**"
+  - "node_modules/**"
+  - ".opencode/**"
+  - "site/**"

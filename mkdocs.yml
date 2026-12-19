@@ -1,0 +1,45 @@
+site_name: Roundcube MCP
+site_url: https://timlaing.github.io/roundcube-mcp/
+repo_url: https://github.com/timlaing/roundcube-mcp
+repo_name: timlaing/roundcube-mcp
+strict: true
+
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - content.code.copy
+
+nav:
+  - Home: index.md
+  - Installation: installation.md
+  - Configuration: configuration.md
+  - Usage: usage.md
+  - Clients:
+      - Codex: clients/codex.md
+      - OpenCode: clients/opencode.md
+      - Other clients: clients/other.md
+  - Tool reference: tools.md
+  - Security: security.md
+  - Privacy: privacy.md
+  - Troubleshooting: troubleshooting.md
+  - Upgrading: upgrading.md
+  - Release notes: release-notes.md
+  - Roadmap: roadmap.md
+  - Development:
+      - Implementation plan: development/implementation-plan.md
+      - Architecture: development/architecture.md
+      - Contributing: development/contributing.md
+      - Testing: development/testing.md
+      - Releasing: development/releasing.md
+
+markdown_extensions:
+  - admonition
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format

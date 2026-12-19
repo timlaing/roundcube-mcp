@@ -1,0 +1,6 @@
+# Verified owner only - never add unverified teams or users.
+# Entries stay limited while there is a single maintainer (a solo author
+# cannot approve their own PR), so ownership is requested only where a
+# second reviewer would matter.
+/.github/ @timlaing
+/SQL/ @timlaing

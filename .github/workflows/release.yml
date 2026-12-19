@@ -1,0 +1,17 @@
+name: Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: release (not implemented until R13)
+    runs-on: ubuntu-latest
+    # R13 implements build, fresh-install tests, checksums, SBOM, provenance
+    # and publication behind explicit owner authorization.
+    if: false
+    steps:
+      - run: echo "Release automation arrives in R13. No release exists yet."

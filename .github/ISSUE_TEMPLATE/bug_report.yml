@@ -1,0 +1,46 @@
+name: Bug report
+description: Report a defect with sanitized details
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Never include real mail content, credentials, tokens, hostnames or personal data.**
+        Use the synthetic fixture environment for reproduction where possible.
+  - type: textarea
+    id: versions
+    attributes:
+      label: Versions (sanitized)
+      description: Roundcube version, PHP version, plugin commit/tag, MCP client.
+      placeholder: "Roundcube 1.6.x, PHP 8.2.x, roundcube-mcp <sha>, client <version>"
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction steps
+      description: Minimal steps, ideally against synthetic fixtures.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual result
+      description: Sanitized logs only; remove addresses, subjects, tokens.
+    validations:
+      required: true
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Confirmation
+      options:
+        - label: I removed all real mail content, credentials and personal data from this report.
+          required: true
+        - label: This is not a security vulnerability (those go to the private advisory form).
+          required: true

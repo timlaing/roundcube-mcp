@@ -1,0 +1,13 @@
+extends: default
+
+ignore: |
+  vendor/
+  node_modules/
+  .opencode/
+  site/
+
+rules:
+  line-length:
+    max: 160
+  document-start: disable
+  comments-indentation: disable
