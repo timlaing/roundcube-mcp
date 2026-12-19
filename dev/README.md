@@ -1,14 +1,40 @@
-# Development environment
+# Development environment (roadmap R02)
 
-This directory will hold the synthetic integration environment (roadmap R02):
-Roundcube 1.6/1.7, a real IMAP server, a local SMTP sink and a supported
-database, with fixture accounts A/B.
+Isolated, synthetic stack for development and integration tests:
 
-Current state: scaffold only. `compose.yml` has no services and the Dockerfile
-fails closed when run.
+| Service     | Image (pinned)                                                               | Purpose                                                 |
+| ----------- | ---------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `roundcube` | `roundcube/roundcubemail:1.6.22-apache` (default; `1.7.7-apache` tested too) | Webmail, PHP, SQLite DB in a named volume               |
+| `greenmail` | `greenmail/standalone:2.1.18`                                                | Real IMAP/SMTP server, users `alice`/`bob@example.test` |
+| `mailpit`   | `axllent/mailpit:v1.35.1`                                                    | Local SMTP sink (never forwards)                        |
 
-Rules:
+Both Roundcube images currently ship PHP 8.4.29; the plugin is mounted at
+`/var/www/html/plugins/roundcube_mcp`.
+
+## Run
+
+```sh
+scripts/test-integration.sh          # up -> seed -> smoke -> down
+KEEP_ENV=1 scripts/test-integration.sh  # keep the stack running afterwards
+```
+
+Host ports are overridable when something else is bound:
+`RC_HTTP_PORT` (8080), `GREENMAIL_IMAP_PORT` (3143), `GREENMAIL_SMTP_PORT`
+(3025), `MAILPIT_SMTP_PORT` (1025), `MAILPIT_HTTP_PORT` (8025).
+Roundcube version: `RC_VERSION=1.7.7-apache`.
+
+- Webmail: <http://127.0.0.1:8080/> (log in as `alice@example.test` / `alice-pw`)
+- Sink UI: <http://127.0.0.1:8025/>
+
+Fixtures (`seed-fixtures.py`) are entirely synthetic: plain and non-ASCII
+messages, a thread, a small text attachment and a fictional
+`SYNTHETIC-MEDICAL-SENTINEL` in `Private/` + `Private/Nested/`.
+
+## Rules
 
 - Never connect to a real mailbox, SMTP server or Roundcube installation.
-- Pin tested versions when R02 lands; no floating images.
-- Use a separate Compose project name per worktree for concurrent tests.
+- Pin tested versions; no floating images. Bump only with a successful run.
+- Use a separate Compose project per worktree (`COMPOSE_PROJECT_NAME`) for
+  concurrent tests.
+- Database matrix (MariaDB/PostgreSQL via `ROUNDCUBEMAIL_DB_TYPE`) is described
+  for R14; the R02 environment uses SQLite.

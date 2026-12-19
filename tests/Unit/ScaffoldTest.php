@@ -40,7 +40,7 @@ final class ScaffoldTest extends TestCase
             'localization/en_US.inc', 'skins/elastic/templates/settings.html',
             'SQL/mysql.initial.sql', 'SQL/postgres.initial.sql', 'SQL/sqlite.initial.sql',
             'tests/bootstrap.php', 'tests/Unit/ScaffoldTest.php',
-            'dev/compose.yml', 'dev/Dockerfile', 'dev/README.md', 'dev/fixtures/README.md',
+            'dev/compose.yml', 'dev/README.md', 'dev/fixtures/README.md',
             'scripts/check.sh', 'scripts/test-integration.sh', 'scripts/package.sh',
             'scripts/release-verify.sh', 'scripts/bootstrap-roadmap.sh', 'scripts/check-roadmap.py',
             'docs/index.md', 'docs/installation.md', 'docs/configuration.md', 'docs/usage.md',

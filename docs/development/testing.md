@@ -20,13 +20,14 @@ scripts/check.sh       # PHP syntax, manifest, roadmap issues, available tooling
 
 `CI / gate` is the single required check on `main`; it aggregates:
 
-| Job             | What it proves                                          |
-| --------------- | ------------------------------------------------------- |
-| `php-syntax`    | `php -l` on every authored file, JSON manifest validity |
-| `composer`      | `composer validate --strict`, install, `composer audit` |
-| `quality`       | PHPCS and PHPStan level 8 on the minimum PHP 8.2        |
-| `phpunit`       | Unit tests with pcov coverage output                    |
-| `config-checks` | yamllint, markdownlint-cli2, actionlint, shellcheck     |
+| Job             | What it proves                                                                                                   |
+| --------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `php-syntax`    | `php -l` on every authored file, JSON manifest validity                                                          |
+| `composer`      | `composer validate --strict`, install, `composer audit`                                                          |
+| `quality`       | PHPCS and PHPStan level 8 on the minimum PHP 8.2                                                                 |
+| `phpunit`       | Unit tests with pcov coverage output                                                                             |
+| `config-checks` | yamllint, markdownlint-cli2, actionlint, shellcheck                                                              |
+| `integration`   | `scripts/test-integration.sh`: synthetic Roundcube + IMAP + SMTP sink stack boots, seeds and passes smoke checks |
 
 Separate workflows: `Security` (gitleaks secret scan) and `Dependency review`
 on PRs. SonarCloud Automatic Analysis is active through the GitHub app
