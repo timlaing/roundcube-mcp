@@ -8,17 +8,19 @@ permissions:
 
 jobs:
   codecov:
-    name: codecov (not configured until R01)
+    name: codecov (pending Codecov authorization)
     runs-on: ubuntu-latest
-    # R01 enables coverage upload after PHPUnit and a real coverage report exist.
-    if: false
     steps:
-      - run: echo "Codecov is not configured yet (roadmap R01)."
+      - name: Fail closed
+        run: |
+          echo "Not implemented: owner must authorize Codecov, then this job gets a verified pin (roadmap R01)." >&2
+          exit 1
 
   sonarqube:
-    name: sonarqube (not configured until R01)
+    name: sonarqube (pending SONAR_TOKEN)
     runs-on: ubuntu-latest
-    # R01 enables the SonarQube Cloud scan once the project key is assigned.
-    if: false
     steps:
-      - run: echo "SonarQube Cloud is not configured yet (roadmap R01)."
+      - name: Fail closed
+        run: |
+          echo "Not implemented: import the repo in SonarQube Cloud, record the real project key and add SONAR_TOKEN (roadmap R01)." >&2
+          exit 1

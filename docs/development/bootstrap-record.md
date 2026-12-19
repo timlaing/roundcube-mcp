@@ -4,7 +4,7 @@ Verification record for [R00 - Bootstrap full scaffold and verify repository set
 
 | Item                 | Value                                                    |
 | -------------------- | -------------------------------------------------------- |
-| Repository           | https://github.com/timlaing/roundcube-mcp (public)       |
+| Repository           | <https://github.com/timlaing/roundcube-mcp> (public)     |
 | Owner                | `timlaing` (verified via `gh api user --jq .login`)      |
 | Git author           | Tim Laing `<11019084+timlaing@users.noreply.github.com>` |
 | Scaffold root commit | `eaccd8f` (direct-main exception, recorded on R00)       |

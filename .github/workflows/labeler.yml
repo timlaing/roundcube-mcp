@@ -8,10 +8,10 @@ permissions:
 
 jobs:
   label:
-    name: labeler (optional, not configured until R01)
+    name: labeler (optional, not implemented)
     runs-on: ubuntu-latest
-    # Optional metadata-only workflow. Enable only if genuinely useful and
-    # with a verified actions/labeler pin; never check out PR code here.
-    if: false
     steps:
-      - run: echo "Path-based labelling is optional and not configured yet (roadmap R01)."
+      - name: Fail closed
+        run: |
+          echo "Not implemented: path-based labelling is optional and needs a verified actions/labeler pin (roadmap R01)." >&2
+          exit 1

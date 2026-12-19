@@ -10,16 +10,8 @@ jobs:
   build:
     name: docs-build (not implemented until R12)
     runs-on: ubuntu-latest
-    # R12 implements the strict MkDocs build (uv run mkdocs build --strict).
-    if: false
     steps:
-      - run: echo "Docs build arrives in R12."
-
-  deploy:
-    name: docs-deploy (not implemented until R12)
-    runs-on: ubuntu-latest
-    # R12 adds the authorized main-only Pages deployment with
-    # pages:write / id-token:write only on the deploy job.
-    if: false
-    steps:
-      - run: echo "Pages deployment arrives in R12."
+      - name: Fail closed
+        run: |
+          echo "Not implemented: the strict MkDocs build and Pages deployment arrive in roadmap R12." >&2
+          exit 1

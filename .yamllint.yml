@@ -4,6 +4,7 @@ ignore: |
   vendor/
   node_modules/
   .opencode/
+  .venv/
   site/
 
 rules:
@@ -11,3 +12,6 @@ rules:
     max: 160
   document-start: disable
   comments-indentation: disable
+  truthy:
+    # GitHub Actions uses the bare `on:` key.
+    allowed-values: ["true", "false", "on"]

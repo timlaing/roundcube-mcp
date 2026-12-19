@@ -4,13 +4,34 @@
 Only the scaffold smoke test exists. The synthetic environment arrives in
 roadmap R02; full matrices in R14.
 
-## Current
+## Local commands
 
 ```sh
 composer install
-composer test          # PHPUnit: tests/Unit/ScaffoldTest.php
-scripts/check.sh       # PHP syntax + manifest + whatever tooling is installed
+composer lint          # PHPCS (PSR-12)
+composer analyse       # PHPStan, level 8
+composer test          # PHPUnit, no coverage
+composer test:coverage # PHPUnit with coverage (needs pcov/xdebug)
+composer check         # lint + analyse + test
+scripts/check.sh       # PHP syntax, manifest, roadmap issues, available tooling
 ```
+
+## CI checks
+
+`CI / gate` is the single required check on `main`; it aggregates:
+
+| Job             | What it proves                                          |
+| --------------- | ------------------------------------------------------- |
+| `php-syntax`    | `php -l` on every authored file, JSON manifest validity |
+| `composer`      | `composer validate --strict`, install, `composer audit` |
+| `quality`       | PHPCS and PHPStan level 8 on the minimum PHP 8.2        |
+| `phpunit`       | Unit tests with pcov coverage output                    |
+| `config-checks` | yamllint, markdownlint-cli2, actionlint, shellcheck     |
+
+Separate workflows: `Security` (gitleaks secret scan) and `Dependency review`
+on PRs. Not yet authorized (owner action): Codecov upload, SonarQube Cloud,
+CodeRabbit/Copilot reviews - these are recorded placeholders, never fake
+passes.
 
 ## Planned layers
 
@@ -19,7 +40,6 @@ scripts/check.sh       # PHP syntax + manifest + whatever tooling is installed
 | Unit        | PHPUnit                                        | policy, schemas, errors, services                 |
 | Integration | Docker Compose + real Roundcube/IMAP/SMTP sink | auth, mail, contacts, settings, migrations        |
 | Protocol    | MCP conformance suite where maintained         | initialize, tools/list, tools/call, errors        |
-| Static      | PHPStan + PHPCS (PSR-12)                       | src and entrypoint                                |
 | Coverage    | Clover -> Codecov/Sonar                        | >= 80% line overall, strong auth/privacy branches |
 
 Fixtures are synthetic only (accounts A/B, sentinel text, no real personal
