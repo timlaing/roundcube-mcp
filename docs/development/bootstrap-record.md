@@ -79,5 +79,6 @@ From a fresh clone of `eaccd8f` with `composer install`:
 
 Codecov, SonarQube Cloud, Scorecard, Release Drafter, dependency review, secret-scan
 CI job, Pages deployment and CodeRabbit/Copilot actual reviews remain disabled
-skeletons owned by R01/R12/R13/R15 or owner authorization. Funding handle pending
-verification. Nothing above is marked configured before it works.
+skeletons owned by R01/R12/R13/R15 or owner authorization. The GitHub
+Sponsors handle is configured in `.github/FUNDING.yml`. Nothing above is
+marked configured before it works.
