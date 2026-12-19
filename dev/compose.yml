@@ -1,8 +1,55 @@
-# Synthetic development environment (roadmap R02)
+# Synthetic development environment (roadmap R02).
 #
-# Real pinned versions and services (Roundcube, IMAP, SMTP sink, DB) are added
-# in R02 after compatibility validation. Never point this at real mail or a
-# real Roundcube installation.
+# Real-ish, isolated stack: Roundcube webmail + a real IMAP/SMTP server
+# (GreenMail) + a local SMTP sink (Mailpit). SQLite keeps the Roundcube
+# database inside the container volume - no external DB needed for this setup.
+#
+# Never point this at real mail or a real Roundcube installation. Versions are
+# pinned; bump them only with a successful run. Host ports are overridable
+# (RC_HTTP_PORT, GREENMAIL_IMAP_PORT, GREENMAIL_SMTP_PORT, MAILPIT_SMTP_PORT,
+# MAILPIT_HTTP_PORT) to avoid clashes with other local services.
 name: roundcube-mcp-dev
 
-services: {}
+services:
+  roundcube:
+    image: roundcube/roundcubemail:${RC_VERSION:-1.6.22-apache}
+    environment:
+      # Roundcube uses its built-in SQLite database by default.
+      ROUNDCUBEMAIL_DEFAULT_HOST: greenmail
+      ROUNDCUBEMAIL_DEFAULT_PORT: "3143"
+      ROUNDCUBEMAIL_SMTP_SERVER: mailpit
+      ROUNDCUBEMAIL_SMTP_PORT: "1025"
+      ROUNDCUBEMAIL_USERNAME_DOMAIN: example.test
+      ROUNDCUBEMAIL_PLUGINS: archive,zipdownload,roundcube_mcp
+      ROUNDCUBEMAIL_SKIN: elastic
+    volumes:
+      - ..:/var/www/html/plugins/roundcube_mcp
+      - roundcube-db:/var/roundcube/db
+    ports:
+      - "${RC_HTTP_PORT:-8080}:80"
+    depends_on:
+      - greenmail
+      - mailpit
+
+  # Real IMAP/SMTP server with two synthetic users and their own credentials.
+  greenmail:
+    image: greenmail/standalone:2.1.18
+    environment:
+      GREENMAIL_OPTS: >-
+        -Dgreenmail.setup.test.all
+        -Dgreenmail.hostname=0.0.0.0
+        -Dgreenmail.users.login=email
+        -Dgreenmail.users=alice:alice-pw@example.test,bob:bob-pw@example.test
+    ports:
+      - "${GREENMAIL_SMTP_PORT:-3025}:3025"
+      - "${GREENMAIL_IMAP_PORT:-3143}:3143"
+
+  # Local SMTP sink: receives everything Roundcube sends, never forwards it.
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    ports:
+      - "${MAILPIT_SMTP_PORT:-1025}:1025"
+      - "${MAILPIT_HTTP_PORT:-8025}:8025"
+
+volumes:
+  roundcube-db:
