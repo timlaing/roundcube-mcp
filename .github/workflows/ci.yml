@@ -100,10 +100,7 @@ jobs:
       - name: YAML lint
         run: pipx run yamllint==1.38.0 .
       - name: Markdown lint
-        run: |
-          set -euo pipefail
-          npm install --global --ignore-scripts --no-fund --no-audit markdownlint-cli2@0.25.0
-          markdownlint-cli2
+        uses: DavidAnson/markdownlint-cli2-action@3ce8f712b5d8f31acd8e201be6d97e3d2bb23eb7  # v25.1.0
       - name: GitHub Actions lint
         run: |
           set -euo pipefail
