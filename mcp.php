@@ -13,17 +13,26 @@ use RoundcubeMcp\Config;
  */
 
 define('INSTALL_PATH', dirname(__DIR__, 2) . '/');
-require INSTALL_PATH . 'program/include/iniset.php';
+require_once INSTALL_PATH . 'program/include/iniset.php';
 
 $autoload = __DIR__ . '/vendor/autoload.php';
 if (is_file($autoload)) {
-    require $autoload;
+    require_once $autoload;
 }
 
 /** @var rcmail $rcmail */
 $rcmail = rcmail::get_instance();
 
 header('Content-Type: application/json; charset=utf-8');
+
+if (!class_exists(Config::class)) {
+    http_response_code(500);
+    echo json_encode(
+        ['error' => 'plugin_incomplete', 'message' => 'Dependencies are not installed.'],
+        JSON_THROW_ON_ERROR
+    );
+    exit;
+}
 
 $config = new Config(static fn (string $key): mixed => $rcmail->config->get($key));
 

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace RoundcubeMcp\Storage;
 
-use RuntimeException;
 
 /**
  * Runs the plugin's SQL schema through Roundcube's existing database handle
@@ -35,11 +34,11 @@ final class Migrations
         $file = $this->sqlDir . '/' . $db->db_provider . '.initial.sql';
 
         if (!is_file($file)) {
-            throw new RuntimeException("Migration file not found: {$file}");
+            throw new MigrationException("Migration file not found: {$file}");
         }
 
         if (!$db->exec_script((string) file_get_contents($file))) {
-            throw new RuntimeException('Initial schema migration failed: ' . (string) $db->is_error());
+            throw new MigrationException('Initial schema migration failed: ' . (string) $db->is_error());
         }
 
         if ($this->schemaVersion() === 0) {

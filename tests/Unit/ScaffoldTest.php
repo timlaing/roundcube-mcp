@@ -40,6 +40,7 @@ final class ScaffoldTest extends TestCase
             'localization/en_US.inc', 'skins/elastic/templates/settings.html',
             'SQL/mysql.initial.sql', 'SQL/pgsql.initial.sql', 'SQL/sqlite.initial.sql',
             'mcp.php', '.htaccess', 'src/Config.php', 'src/Storage/Migrations.php',
+            'src/Storage/MigrationException.php',
             'dev/rc-probe.php', 'stubs/rcmail_utils.stub.php', 'stubs/rcube_db.stub.php',
             'tests/Unit/ConfigTest.php',
             'tests/bootstrap.php', 'tests/Unit/ScaffoldTest.php',

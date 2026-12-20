@@ -18,11 +18,14 @@ declare(strict_types=1);
  */
 
 define('INSTALL_PATH', getenv('RC_ROOT') ?: '/var/www/html/');
-require INSTALL_PATH . 'program/include/clisetup.php';
+require_once INSTALL_PATH . 'program/include/clisetup.php';
 
 use RoundcubeMcp\Storage\Migrations;
 
 /** @var rcmail $rcmail */
+const ALICE = 'alice@example.test';
+const ALICE_PASSWORD = 'alice-pw';
+
 $rcmail = rcmail::get_instance();
 
 $results = [];
@@ -62,7 +65,7 @@ $run('migrations', static function (): array {
     return ['ok' => true, 'version' => $migrations->schemaVersion()];
 });
 
-$run('login', static fn (): bool => $rcmail->login('alice@example.test', 'alice-pw', 'greenmail:3143'));
+$run('login', static fn (): bool => $rcmail->login(ALICE, ALICE_PASSWORD, 'greenmail:3143'));
 
 $run('storage', static function () use ($rcmail): array {
     $storage = $rcmail->get_storage();
@@ -88,9 +91,9 @@ $run('smtp', static function () use ($rcmail): bool {
     // without authentication.
     $rcmail->smtp_init(true);
     $sent = $rcmail->smtp->send_mail(
-        'alice@example.test',
+        ALICE,
         ['bob@example.test'],
-        ['Subject' => 'R03 native SMTP probe', 'From' => 'alice@example.test', 'To' => 'bob@example.test'],
+        ['Subject' => 'R03 native SMTP probe', 'From' => ALICE, 'To' => 'bob@example.test'],
         'Synthetic probe body - no real mail.'
     );
     $rcmail->smtp->disconnect();
