@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace RoundcubeMcp\Storage;
 
-
 /**
  * Runs the plugin's SQL schema through Roundcube's existing database handle
  * (roadmap R03).
