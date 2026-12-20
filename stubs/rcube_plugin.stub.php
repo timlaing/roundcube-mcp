@@ -12,4 +12,8 @@ class rcube_plugin
     public function init(): void
     {
     }
+
+    public function load_config(string $fname = 'config.inc.php'): bool
+    {
+    }
 }

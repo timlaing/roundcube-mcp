@@ -3,9 +3,9 @@
 /**
  * roundcube_mcp - MCP server plugin for Roundcube.
  *
- * Roundcube plugin entrypoint. Scaffold only (roadmap R00): no hooks are
- * registered and no routes are exposed until R03 validates the architecture
- * and R04 implements the MCP transport.
+ * Roundcube plugin entrypoint (roadmap R03). Initialises only what is safe in
+ * every request: local configuration and the Composer autoloader. The MCP
+ * endpoint is served by mcp.php; the settings UI hook arrives with R06.
  *
  * @license MIT
  */
@@ -13,12 +13,16 @@ class roundcube_mcp extends rcube_plugin
 {
     /**
      * Plugin bootstrap.
-     *
-     * R03 wires the settings hook and request routing; R04 adds the MCP
-     * transport. Until then the plugin registers nothing and stays inert.
      */
     public function init(): void
     {
-        // Intentionally empty in the scaffold.
+        // Merge the plugin's config.inc.php over the global Roundcube config.
+        $this->load_config();
+
+        // Classes under src/ are PSR-4 autoloaded through Composer.
+        $autoload = __DIR__ . '/vendor/autoload.php';
+        if (is_file($autoload)) {
+            require_once $autoload;
+        }
     }
 }

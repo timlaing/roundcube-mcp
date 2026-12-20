@@ -38,7 +38,10 @@ final class ScaffoldTest extends TestCase
             '.shellcheckrc', 'pyproject.toml', 'mkdocs.yml', 'sonar-project.properties',
             'codecov.yml', '.coderabbit.yaml', 'config.inc.php.dist', 'roundcube_mcp.php',
             'localization/en_US.inc', 'skins/elastic/templates/settings.html',
-            'SQL/mysql.initial.sql', 'SQL/postgres.initial.sql', 'SQL/sqlite.initial.sql',
+            'SQL/mysql.initial.sql', 'SQL/pgsql.initial.sql', 'SQL/sqlite.initial.sql',
+            'mcp.php', '.htaccess', 'src/Config.php', 'src/Storage/Migrations.php',
+            'dev/rc-probe.php', 'stubs/rcmail_utils.stub.php', 'stubs/rcube_db.stub.php',
+            'tests/Unit/ConfigTest.php',
             'tests/bootstrap.php', 'tests/Unit/ScaffoldTest.php',
             'dev/compose.yml', 'dev/README.md', 'dev/fixtures/README.md',
             'scripts/check.sh', 'scripts/test-integration.sh', 'scripts/package.sh',
@@ -135,16 +138,14 @@ final class ScaffoldTest extends TestCase
         }
     }
 
-    public function testSqlPlaceholdersContainNoStatements(): void
+    public function testSqlSchemaFilesStayScaffoldSafe(): void
     {
-        foreach (['SQL/mysql.initial.sql', 'SQL/postgres.initial.sql', 'SQL/sqlite.initial.sql'] as $file) {
-            $lines = file($this->root($file), FILE_IGNORE_NEW_LINES) ?: [];
-            $statements = array_values(array_filter(
-                $lines,
-                static fn (string $line): bool => trim($line) !== '' && !str_starts_with(trim($line), '--'),
-            ));
+        foreach (['SQL/mysql.initial.sql', 'SQL/pgsql.initial.sql', 'SQL/sqlite.initial.sql'] as $file) {
+            $sql = (string) file_get_contents($this->root($file));
 
-            self::assertSame([], $statements, "{$file} must stay a placeholder until R04-R06");
+            self::assertStringContainsString('roundcube_mcp_schema', $sql, $file);
+            self::assertStringNotContainsString('DROP', strtoupper($sql), $file);
+            self::assertStringNotContainsString('roundcube_mcp_grants', $sql, $file);
         }
     }
 
