@@ -24,7 +24,7 @@ use RoundcubeMcp\Storage\Migrations;
 
 /** @var rcmail $rcmail */
 const ALICE = 'alice@example.test';
-const ALICE_PASSWORD = 'alice-pw';
+const ALICE_PASSWORD = 'alice-pw'; // NOSONAR - synthetic fixture credential, not a secret
 
 $rcmail = rcmail::get_instance();
 
