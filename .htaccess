@@ -1,0 +1,8 @@
+# Private plugin files are never served directly (roadmap R03).
+# Only static skin assets and the single MCP endpoint stay reachable.
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^(?!(skins/|mcp\.php$)) - [F]
+</IfModule>

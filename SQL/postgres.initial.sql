@@ -1,7 +1,0 @@
--- roundcube_mcp initial schema (PostgreSQL)
---
--- Scaffold placeholder (roadmap R00). Tables are introduced by their owning
--- roadmap issues: OAuth clients/grants/tokens (R04), backend credentials and
--- policy (R05), activity and user settings (R06).
---
--- This file intentionally creates nothing yet; do not add fake migrations.

@@ -1,7 +1,13 @@
--- roundcube_mcp initial schema (SQLite)
+-- roundcube_mcp schema (SQLite)
 --
--- Scaffold placeholder (roadmap R00). Tables are introduced by their owning
--- roadmap issues: OAuth clients/grants/tokens (R04), backend credentials and
--- policy (R05), activity and user settings (R06).
+-- Structure established by roadmap R03. Tables for grants/tokens (R04),
+-- credentials/policy (R05) and activity (R06) are added by their owning
+-- issues. Table names are rewritten with the Roundcube prefix by
+-- rcube_db::exec_script().
 --
--- This file intentionally creates nothing yet; do not add fake migrations.
+-- Every statement must be idempotent: this file runs on each request until
+-- the schema exists.
+
+CREATE TABLE IF NOT EXISTS roundcube_mcp_schema (
+    version integer NOT NULL
+);

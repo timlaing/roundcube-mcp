@@ -5,6 +5,8 @@ parameters:
         - roundcube_mcp.php
     scanFiles:
         - stubs/rcube_plugin.stub.php
+        - stubs/rcmail_utils.stub.php
+        - stubs/rcube_db.stub.php
     phpVersion: 80200
     # R03 adds version-compatible Roundcube stubs and reviews the level.
     # Baseline only for verified unavoidable native API gaps (never new code).
