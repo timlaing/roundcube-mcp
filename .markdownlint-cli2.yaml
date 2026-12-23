@@ -11,5 +11,6 @@ ignores:
   - ".opencode/**"
   - ".venv/**"
   - "site/**"
+  - "dist/**"
   # Imported implementation brief: kept verbatim, not reformatted.
   - "docs/development/implementation-plan.md"

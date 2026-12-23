@@ -12,3 +12,7 @@ Planned procedure (roadmap R13, `docs/development/releasing.md`):
 
 Releases use CalVer `YYYY.MM.N` (year, month, patch counter within the month).
 Upgrade notes per release appear in `CHANGELOG.md` and the release notes.
+
+Planned distribution: Composer package `timlaing/roundcube-mcp` (not yet
+published) or the signed release ZIP with its `SHA256SUMS` and CycloneDX SBOM.
+Verify checksums before installing.

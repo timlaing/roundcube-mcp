@@ -13,8 +13,9 @@ Planned requirements (targets, not yet verified):
 
 Planned install paths, once available:
 
-1. Composer package install into the Roundcube plugins directory, or the
-   release ZIP.
+1. Composer package `timlaing/roundcube-mcp` (reserved name, not yet
+   published) into the Roundcube plugins directory, or the release ZIP
+   (verified with its `SHA256SUMS`).
 2. Add `roundcube_mcp` to the Roundcube `plugins` configuration.
 3. Run the plugin SQL migration and create the protected key material.
 4. Configure `config.inc.php` from `config.inc.php.dist` (disabled by default).

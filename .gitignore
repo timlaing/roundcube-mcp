@@ -24,6 +24,9 @@ __pycache__/
 # Logs
 *.log
 
+# Release artifacts
+/dist/
+
 # Local configuration and secrets
 config.inc.php
 .env
