@@ -33,11 +33,25 @@ jobs:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
   codecov:
-    name: codecov (pending Codecov authorization)
-    if: github.event_name == 'workflow_dispatch'
+    name: codecov
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write  # OIDC tokenless upload for this public repository
     steps:
-      - name: Fail closed
-        run: |
-          echo "Not implemented: owner must authorize Codecov, then this job gets a verified pin (roadmap R01)." >&2
-          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a  # v2
+        with:
+          php-version: '8.2'
+          coverage: pcov
+          tools: composer:v2
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Coverage report
+        run: composer test:coverage
+      - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5  # v7.1.1
+        with:
+          use_oidc: true
+          files: coverage.xml
+          fail_ci_if_error: true
