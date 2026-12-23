@@ -9,6 +9,10 @@ Nothing here is installable or usable yet. The plugin is being built issue
 by issue from the [roadmap](roadmap.md). Versions listed anywhere in these
 docs are targets, not verified support claims.
 
+Current state: repository, CI, synthetic test environment and plugin
+architecture validated (R00-R03); the MCP endpoint exists but fails closed
+until R04. The docs site itself is deployed from `main`.
+
 ## What this will be
 
 - A native Roundcube plugin - no extra daemon, no second database.

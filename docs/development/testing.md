@@ -13,6 +13,7 @@ composer analyse       # PHPStan, level 8
 composer test          # PHPUnit, no coverage
 composer test:coverage # PHPUnit with coverage (needs pcov/xdebug)
 composer check         # lint + analyse + test
+uv run --locked --no-build mkdocs build --strict  # documentation
 scripts/check.sh       # PHP syntax, manifest, roadmap issues, available tooling
 ```
 
