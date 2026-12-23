@@ -1,6 +1,8 @@
 # roundcube-mcp
 
 [![CI](https://github.com/timlaing/roundcube-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/timlaing/roundcube-mcp/actions/workflows/ci.yml)
+[![Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=timlaing_roundcube-mcp&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=timlaing_roundcube-mcp)
+[![Docs](https://github.com/timlaing/roundcube-mcp/actions/workflows/docs.yml/badge.svg)](https://timlaing.github.io/roundcube-mcp/)
 
 An open-source [MCP](https://modelcontextprotocol.io/) server plugin for
 [Roundcube](https://roundcube.net/) webmail, so AI clients can read and
@@ -13,7 +15,9 @@ organize mail on your own server under your own permissions.
 
 ## Project status
 
-- Scaffold only: no MCP endpoint, OAuth flow, or mail tools are implemented.
+- Early scaffold: the repository, CI, synthetic test environment and plugin
+  architecture are validated (roadmap R00-R03); no mail tools exist yet.
+- The MCP endpoint (`mcp.php`) is deployed but fails closed until roadmap R04.
 - Supported versions below are **targets**, not verified claims.
 - No release exists; nothing is published to Packagist.
 
