@@ -104,12 +104,8 @@ final class ScaffoldTest extends TestCase
     public static function placeholderServices(): array
     {
         return [
-            [\RoundcubeMcp\Mcp\Server::class, 'handle', 'R04'],
-            [\RoundcubeMcp\Mcp\Tools::class, 'call', 'R04'],
-            [\RoundcubeMcp\Auth\Authorization::class, 'authorize', 'R04'],
             [\RoundcubeMcp\Auth\GrantPolicy::class, 'check', 'R05'],
             [\RoundcubeMcp\Auth\Credentials::class, 'decrypt', 'R05'],
-            [\RoundcubeMcp\Storage\Repository::class, 'get', 'R04'],
             [\RoundcubeMcp\Mail\MailService::class, 'listMessages', 'R07'],
             [\RoundcubeMcp\Mail\AttachmentService::class, 'download', 'R08'],
             [\RoundcubeMcp\Mail\DraftService::class, 'createDraft', 'R09'],
@@ -146,7 +142,6 @@ final class ScaffoldTest extends TestCase
 
             self::assertStringContainsString('roundcube_mcp_schema', $sql, $file);
             self::assertStringNotContainsString('DROP', strtoupper($sql), $file);
-            self::assertStringNotContainsString('roundcube_mcp_grants', $sql, $file);
         }
     }
 

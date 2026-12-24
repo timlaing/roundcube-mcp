@@ -18,7 +18,7 @@ namespace RoundcubeMcp\Storage;
  */
 final class Migrations
 {
-    public const SCHEMA_VERSION = 1;
+    public const SCHEMA_VERSION = 2;
 
     public function __construct(private readonly string $sqlDir)
     {
