@@ -16,7 +16,7 @@ if [[ ! -f config.inc.php ]]; then
   cat > config.inc.php <<'PHP'
 <?php
 // Temporary integration config - written by scripts/test-integration.sh.
-$config['roundcube_mcp_enabled'] = true;
+$config['roundcube_mcp_enabled'] = false;
 $config['roundcube_mcp_read_only'] = true;
 // The local SMTP sink accepts mail without authentication.
 $config['smtp_user'] = '';
