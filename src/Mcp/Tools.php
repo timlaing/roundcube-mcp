@@ -311,6 +311,97 @@ final class Tools
     }
 
     /**
+     * Message and folder management definitions introduced in R10.
+     *
+     * @return list<array{name: string, description: string, scope: string, inputSchema: array<string, mixed>}>
+     */
+    public static function managementDefinitions(): array
+    {
+        $ids = ['type' => 'array', 'items' => ['type' => 'string'], 'maxItems' => 25];
+
+        return [
+            [
+                'name' => 'set_message_flags',
+                'description' => 'Add/remove standard flags on permitted messages.',
+                'scope' => 'mail.write',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'required' => ['message_ids'],
+                    'properties' => ['message_ids' => $ids, 'add' => $ids, 'remove' => $ids],
+                    'additionalProperties' => false,
+                ],
+            ],
+            [
+                'name' => 'move_messages',
+                'description' => 'Move permitted messages to a permitted destination folder.',
+                'scope' => 'mail.write',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'required' => ['message_ids', 'destination'],
+                    'properties' => [
+                        'message_ids' => $ids,
+                        'destination' => ['type' => 'string', 'maxLength' => 255],
+                    ],
+                    'additionalProperties' => false,
+                ],
+            ],
+            [
+                'name' => 'trash_messages',
+                'description' => 'Move permitted messages to Trash. Never permanently deletes.',
+                'scope' => 'mail.write',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'required' => ['message_ids'],
+                    'properties' => ['message_ids' => $ids],
+                    'additionalProperties' => false,
+                ],
+            ],
+            [
+                'name' => 'create_folder',
+                'description' => 'Create a folder. Does not automatically grant access.',
+                'scope' => 'folders.write',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'required' => ['name'],
+                    'properties' => [
+                        'parent' => ['type' => 'string', 'maxLength' => 255],
+                        'name' => ['type' => 'string', 'maxLength' => 255],
+                    ],
+                    'additionalProperties' => false,
+                ],
+            ],
+            [
+                'name' => 'rename_folder',
+                'description' => 'Rename a permitted folder.',
+                'scope' => 'folders.write',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'required' => ['folder_id', 'name'],
+                    'properties' => [
+                        'folder_id' => ['type' => 'string', 'maxLength' => 255],
+                        'name' => ['type' => 'string', 'maxLength' => 255],
+                    ],
+                    'additionalProperties' => false,
+                ],
+            ],
+            [
+                'name' => 'move_folder',
+                'description' => 'Move a permitted folder under a permitted parent.',
+                'scope' => 'folders.write',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'required' => ['folder_id'],
+                    'properties' => [
+                        'folder_id' => ['type' => 'string', 'maxLength' => 255],
+                        'parent' => ['type' => 'string', 'maxLength' => 255],
+                    ],
+                    'additionalProperties' => false,
+                ],
+            ],
+        ];
+    }
+
+    /**
      * Validate tool arguments against known read definitions.
      *
      * @param array<string, mixed> $args
