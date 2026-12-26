@@ -22,50 +22,6 @@ final class Tools
     }
 
     /**
-     * Attachment tool definitions introduced in R08.
-     *
-     * @return list<array{name: string, description: string, scope: string, inputSchema: array<string, mixed>}>
-     */
-    public static function attachmentDefinitions(): array
-    {
-        $partArgs = [
-            'type' => 'object',
-            'required' => ['message_id', 'part_id'],
-            'properties' => [
-                'message_id' => ['type' => 'string', 'maxLength' => 512],
-                'part_id' => ['type' => 'string', 'maxLength' => 255],
-            ],
-            'additionalProperties' => false,
-        ];
-
-        return [
-            [
-                'name' => 'list_attachments',
-                'description' => 'List attachment metadata for a permitted message.',
-                'scope' => 'mail.read',
-                'inputSchema' => [
-                    'type' => 'object',
-                    'required' => ['message_id'],
-                    'properties' => ['message_id' => ['type' => 'string', 'maxLength' => 512]],
-                    'additionalProperties' => false,
-                ],
-            ],
-            [
-                'name' => 'extract_attachment_text',
-                'description' => 'Extract bounded plain text from allowlisted text attachments.',
-                'scope' => 'mail.read',
-                'inputSchema' => $partArgs,
-            ],
-            [
-                'name' => 'download_attachment',
-                'description' => 'Return sanitized attachment bytes after rechecking grant authorization.',
-                'scope' => 'mail.read',
-                'inputSchema' => $partArgs,
-            ],
-        ];
-    }
-
-    /**
      * Read-only tool definitions introduced in R07.
      *
      * @return list<array{name: string, description: string, scope: string, inputSchema: array<string, mixed>}>
@@ -155,6 +111,201 @@ final class Tools
                 'description' => 'List configured sender identities.',
                 'scope' => 'mail.read',
                 'inputSchema' => $emptyObject,
+            ],
+        ];
+    }
+
+    /**
+     * Draft and controlled-send tool definitions introduced in R09.
+     *
+     * @return list<array{name: string, description: string, scope: string, inputSchema: array<string, mixed>}>
+     */
+    public static function draftDefinitions(): array
+    {
+        return [
+            [
+                'name' => 'create_draft',
+                'description' => 'Save an ordinary IMAP draft; does not send. Requires mail.write.',
+                'scope' => 'mail.write',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'required' => ['to', 'subject', 'text'],
+                    'properties' => [
+                        'to' => ['type' => 'string', 'maxLength' => 254],
+                        'subject' => ['type' => 'string', 'maxLength' => 255],
+                        'text' => ['type' => 'string', 'maxLength' => 262144],
+                    ],
+                    'additionalProperties' => false,
+                ],
+            ],
+            [
+                'name' => 'update_draft',
+                'description' => 'Update an existing draft; does not send. Requires mail.write.',
+                'scope' => 'mail.write',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'required' => ['draft_id'],
+                    'properties' => [
+                        'draft_id' => ['type' => 'string', 'maxLength' => 512],
+                        'to' => ['type' => 'string', 'maxLength' => 254],
+                        'subject' => ['type' => 'string', 'maxLength' => 255],
+                        'text' => ['type' => 'string', 'maxLength' => 262144],
+                    ],
+                    'additionalProperties' => false,
+                ],
+            ],
+            [
+                'name' => 'reply_draft',
+                'description' => 'Create a reply draft with threading headers; does not send.',
+                'scope' => 'mail.write',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'required' => ['message_id', 'text'],
+                    'properties' => [
+                        'message_id' => ['type' => 'string', 'maxLength' => 512],
+                        'text' => ['type' => 'string', 'maxLength' => 262144],
+                        'reply_all' => ['type' => 'boolean'],
+                    ],
+                    'additionalProperties' => false,
+                ],
+            ],
+            [
+                'name' => 'forward_draft',
+                'description' => 'Create a forward draft; does not send.',
+                'scope' => 'mail.write',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'required' => ['message_id', 'to'],
+                    'properties' => [
+                        'message_id' => ['type' => 'string', 'maxLength' => 512],
+                        'to' => ['type' => 'string', 'maxLength' => 254],
+                        'text' => ['type' => 'string', 'maxLength' => 262144],
+                    ],
+                    'additionalProperties' => false,
+                ],
+            ],
+            [
+                'name' => 'send_draft',
+                'description' => 'DESTRUCTIVE: submit an existing draft. Requires explicit mail.send consent '
+                    . 'and hourly cap.',
+                'scope' => 'mail.send',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'required' => ['draft_id'],
+                    'properties' => ['draft_id' => ['type' => 'string', 'maxLength' => 512]],
+                    'additionalProperties' => false,
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * Contact tool definitions introduced in R11.
+     *
+     * @return list<array{name: string, description: string, scope: string, inputSchema: array<string, mixed>}>
+     */
+    public static function contactDefinitions(): array
+    {
+        $empty = ['type' => 'object', 'properties' => new \stdClass(), 'additionalProperties' => false];
+
+        return [
+            [
+                'name' => 'list_contacts',
+                'description' => 'List personal address book entries.',
+                'scope' => 'contacts.read',
+                'inputSchema' => $empty,
+            ],
+            [
+                'name' => 'search_contacts',
+                'description' => 'Search personal address book entries.',
+                'scope' => 'contacts.read',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'required' => ['query'],
+                    'properties' => ['query' => ['type' => 'string', 'maxLength' => 200]],
+                    'additionalProperties' => false,
+                ],
+            ],
+            [
+                'name' => 'get_contact',
+                'description' => 'Read a single personal contact.',
+                'scope' => 'contacts.read',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'required' => ['contact_id'],
+                    'properties' => ['contact_id' => ['type' => 'string', 'maxLength' => 255]],
+                    'additionalProperties' => false,
+                ],
+            ],
+            [
+                'name' => 'save_contact',
+                'description' => 'Create or update a personal contact.',
+                'scope' => 'contacts.write',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'contact_id' => ['type' => 'string', 'maxLength' => 255],
+                        'name' => ['type' => 'string', 'maxLength' => 200],
+                        'email' => ['type' => 'string', 'maxLength' => 254],
+                        'phone' => ['type' => 'string', 'maxLength' => 50],
+                    ],
+                    'additionalProperties' => false,
+                ],
+            ],
+            [
+                'name' => 'delete_contact',
+                'description' => 'Delete one personal contact. Irreversible; client confirmation is recommended.',
+                'scope' => 'contacts.write',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'required' => ['contact_id'],
+                    'properties' => ['contact_id' => ['type' => 'string', 'maxLength' => 255]],
+                    'additionalProperties' => false,
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * Attachment tool definitions introduced in R08.
+     *
+     * @return list<array{name: string, description: string, scope: string, inputSchema: array<string, mixed>}>
+     */
+    public static function attachmentDefinitions(): array
+    {
+        $partArgs = [
+            'type' => 'object',
+            'required' => ['message_id', 'part_id'],
+            'properties' => [
+                'message_id' => ['type' => 'string', 'maxLength' => 512],
+                'part_id' => ['type' => 'string', 'maxLength' => 255],
+            ],
+            'additionalProperties' => false,
+        ];
+
+        return [
+            [
+                'name' => 'list_attachments',
+                'description' => 'List attachment metadata for a permitted message.',
+                'scope' => 'mail.read',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'required' => ['message_id'],
+                    'properties' => ['message_id' => ['type' => 'string', 'maxLength' => 512]],
+                    'additionalProperties' => false,
+                ],
+            ],
+            [
+                'name' => 'extract_attachment_text',
+                'description' => 'Extract bounded plain text from allowlisted text attachments.',
+                'scope' => 'mail.read',
+                'inputSchema' => $partArgs,
+            ],
+            [
+                'name' => 'download_attachment',
+                'description' => 'Return sanitized attachment bytes after rechecking grant authorization.',
+                'scope' => 'mail.read',
+                'inputSchema' => $partArgs,
             ],
         ];
     }
