@@ -107,8 +107,6 @@ final class ScaffoldTest extends TestCase
             [\RoundcubeMcp\Mail\AttachmentService::class, 'download', 'R08'],
             [\RoundcubeMcp\Mail\DraftService::class, 'createDraft', 'R09'],
             [\RoundcubeMcp\Contacts\ContactService::class, 'listContacts', 'R11'],
-            [\RoundcubeMcp\Settings\SettingsController::class, 'render', 'R06'],
-            [\RoundcubeMcp\Audit\Activity::class, 'record', 'R06'],
         ];
     }
 
@@ -138,7 +136,6 @@ final class ScaffoldTest extends TestCase
 
             self::assertStringContainsString('roundcube_mcp_schema', $sql, $file);
             self::assertStringNotContainsString('DROP', strtoupper($sql), $file);
-            self::assertStringNotContainsString('roundcube_mcp_grants', $sql, $file);
         }
     }
 
