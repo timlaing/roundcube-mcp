@@ -124,6 +124,7 @@ python3 -c 'import json,sys; data=json.loads(sys.argv[1]); assert data["error"]=
 
 echo "== native Roundcube API probe (CLI, no browser session) =="
 "${COMPOSE[@]}" exec -T roundcube php /var/www/html/plugins/roundcube_mcp/dev/rc-probe.php
+"${COMPOSE[@]}" exec -T roundcube php /var/www/html/plugins/roundcube_mcp/dev/adapter-probe.php
 
 if [[ -x vendor/bin/phpunit && -d tests/Integration ]]; then
   echo "== integration PHPUnit suite =="

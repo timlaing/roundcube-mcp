@@ -54,6 +54,7 @@ if (!$config->enabled()) {
 }
 
 $repository = new Repository();
+(new \RoundcubeMcp\Storage\Migrations(dirname(__DIR__) . '/SQL'))->ensureSchema();
 $authorization = new Authorization($repository, $config);
 
 $route = $_GET['route'] ?? ($_SERVER['PATH_INFO'] ?? '/');
@@ -177,7 +178,49 @@ try {
                 break;
             }
 
-            $mcpServer = new McpServer($config);
+            $clientId = $validatedRequest->getAttribute('oauth_client_id');
+            $clientId = is_string($clientId) ? $clientId : '';
+            $tokenScopes = $validatedRequest->getAttribute('oauth_scopes');
+            $scopes = is_array($tokenScopes)
+                ? array_values(array_filter(array_map('strval', $tokenScopes), 'is_string'))
+                : [];
+
+            $grant = null;
+            foreach ($repository->getGrants((string) $userId) as $candidate) {
+                if ($candidate['client_id'] === $clientId && $candidate['enabled'] === '1') {
+                    $grant = $candidate;
+                    break;
+                }
+            }
+
+            $allowed = $grant !== null && $grant['allowed_folders'] !== ''
+                ? array_values(array_filter(explode(' ', $grant['allowed_folders']), 'strlen'))
+                : [];
+            $hidden = $grant !== null && $grant['hidden_folders'] !== ''
+                ? array_values(array_filter(explode(' ', $grant['hidden_folders']), 'strlen'))
+                : [];
+
+            $policy = new \RoundcubeMcp\Auth\GrantPolicy();
+            $nativeMail = new \RoundcubeMcp\Mail\NativeMailBackend();
+            $nativeAttachments = new \RoundcubeMcp\Mail\NativeAttachmentBackend();
+            $nativeDrafts = new \RoundcubeMcp\Mail\NativeDraftBackend($config);
+            $nativeMutations = new \RoundcubeMcp\Mail\NativeMutationBackend();
+            $nativeContacts = new \RoundcubeMcp\Contacts\NativeContactBackend();
+
+            $executor = new \RoundcubeMcp\Mcp\ToolExecutor(
+                $policy,
+                new \RoundcubeMcp\Mail\FolderService($nativeMail, $policy),
+                new \RoundcubeMcp\Mail\MailService($nativeMail, $policy),
+                new \RoundcubeMcp\Mail\AttachmentService($nativeAttachments, $policy, $config),
+                new \RoundcubeMcp\Mail\DraftService($nativeDrafts, $policy, $config),
+                new \RoundcubeMcp\Mail\MutationService($nativeMutations, $policy),
+                new \RoundcubeMcp\Contacts\ContactService($nativeContacts, $policy),
+                $repository,
+                new \RoundcubeMcp\Audit\Activity($repository)
+            );
+            $context = new \RoundcubeMcp\Mcp\ToolContext((string) $userId, $scopes, $allowed, $hidden);
+
+            $mcpServer = new McpServer($config, $executor, $context);
             $response = $mcpServer->handle($request, $userId);
             $respond($response);
             break;

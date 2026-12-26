@@ -1,19 +1,42 @@
 <?php
 
 /**
- * Minimal Roundcube rcmail stub for PHPStan (roadmap R06).
+ * Minimal Roundcube rcmail stub for PHPStan (roadmap R06/R09).
  */
+class rcube_user_stub // NOSONAR - upstream API
+{
+    public mixed $ID = null;
+    public mixed $identities = [];
+
+    public function get_identity(): ?object // NOSONAR - upstream API
+    {
+    }
+}
+
 class rcmail // NOSONAR - upstream Roundcube class name
 {
-    public mixed $user = null;
+    public rcube_user_stub $user;
     public mixed $config = null;
     public mixed $output = null;
+    public rcube_smtp $smtp;
 
     public static function get_instance(string $action = '', ?array $args = null): self // NOSONAR - upstream API
     {
     }
 
     public function request_token(): string // NOSONAR - upstream API
+    {
+    }
+
+    public function get_storage(): rcube_imap // NOSONAR - upstream API
+    {
+    }
+
+    public function get_address_book(int|string $id, bool $writable = false): ?rcube_addressbook // NOSONAR - upstream API
+    {
+    }
+
+    public function smtp_init(bool $use_submit_conn = false): void // NOSONAR - upstream API
     {
     }
 }

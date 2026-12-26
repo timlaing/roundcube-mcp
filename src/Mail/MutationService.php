@@ -177,7 +177,7 @@ final class MutationService
             if (count($parts) !== 3) {
                 continue;
             }
-            $folder = base64_decode($parts[0], true);
+            $folder = base64_decode(strtr($parts[0], '-_', '+/'), true);
             if (is_string($folder) && $this->policy->folderAllowed($folder, $allowed, $hidden)) {
                 $out[] = $messageId;
             }
