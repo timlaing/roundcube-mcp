@@ -579,6 +579,34 @@ final class Repository
     }
 
     /**
+     * Count recent activity rows for a user, action and outcome.
+     */
+    public function countRecentActions(string $userId, string $action, string $outcome, int $sinceTimestamp): int
+    {
+        if ($userId === '') {
+            return PHP_INT_MAX;
+        }
+
+        $db = $this->db();
+        $result = $db->query(
+            'SELECT COUNT(*) AS c FROM ' . $db->table_name('roundcube_mcp_activity')
+            . ' WHERE user_id = ? AND action = ? AND outcome = ? AND created_at >= ?',
+            $userId,
+            $action,
+            $outcome,
+            date('Y-m-d H:i:s', $sinceTimestamp)
+        );
+
+        if (!$result) {
+            return PHP_INT_MAX;
+        }
+
+        $row = $db->fetch_assoc($result);
+
+        return is_array($row) ? (int) ($row['c'] ?? PHP_INT_MAX) : PHP_INT_MAX;
+    }
+
+    /**
      * Revoke one client (or all clients) for a user: delete grants and revoke
      * access and refresh tokens immediately.
      */

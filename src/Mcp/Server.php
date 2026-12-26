@@ -8,30 +8,28 @@ use Mcp\Server\Transport\StreamableHttpTransport;
 use Nyholm\Psr7\Factory\Psr17Factory;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
-use RoundcubeMcp\Auth\Authorization;
 use RoundcubeMcp\Config;
-use RoundcubeMcp\Storage\Repository;
+use RuntimeException;
 
 /**
- * MCP server request boundary (roadmap R04).
+ * MCP server request boundary (roadmap R04; tool dispatch R07-R11).
  *
- * Wraps the official MCP SDK's Streamable HTTP transport and a small tool
- * registry. Authentication is performed by the caller-supplied bearer token
- * validator (League resource server) before this is invoked; this class only
- * builds the protocol response.
+ * Wraps the official MCP SDK's Streamable HTTP transport. Authentication is
+ * performed by the caller before this is invoked. When a ToolExecutor and
+ * authorized ToolContext are supplied, all 26 tool definitions are exposed
+ * and dispatched through the central policy boundary.
  */
 final class Server
 {
     public function __construct(
         private readonly Config $config,
+        private readonly ?ToolExecutor $executor = null,
+        private readonly ?ToolContext $context = null,
     ) {
     }
 
     /**
      * Build and run the MCP server for a single PSR-7 request.
-     *
-     * @param ServerRequestInterface $request Incoming request.
-     * @param string|null           $principal Authenticated principal (user id) or null.
      */
     public function handle(ServerRequestInterface $request, ?string $principal = null): ResponseInterface
     {
@@ -44,9 +42,18 @@ final class Server
             ->addTool(
                 [Tools::class, 'ping'],
                 name: 'roundcube_mcp_ping',
-                description: 'Harmless connectivity check. Returns server status. Requires mail.read scope.',
+                description: 'Harmless connectivity check. Returns server status.',
                 inputSchema: ['type' => 'object', 'properties' => new \stdClass(), 'additionalProperties' => false],
             );
+
+        foreach (Tools::allDefinitions() as $definition) {
+            $builder->addTool(
+                $this->handlerFor($definition['name']),
+                name: $definition['name'],
+                description: $definition['description'],
+                inputSchema: $definition['inputSchema']
+            );
+        }
 
         $server = $builder->build();
 
@@ -61,5 +68,25 @@ final class Server
         );
 
         return $server->run($transport);
+    }
+
+    /**
+     * @return \Closure(array<string, mixed>): array<string, mixed>
+     */
+    private function handlerFor(string $name): \Closure
+    {
+        return function (array $args) use ($name): array {
+            if ($this->executor === null || $this->context === null) {
+                throw new RuntimeException("Tool backend is not configured (roadmap R07): {$name}");
+            }
+
+            $clean = array_filter(
+                $args,
+                static fn (string $key): bool => !str_starts_with($key, '_'),
+                ARRAY_FILTER_USE_KEY
+            );
+
+            return $this->executor->execute($name, $clean, $this->context);
+        };
     }
 }
