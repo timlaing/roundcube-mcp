@@ -267,6 +267,50 @@ final class Tools
     }
 
     /**
+     * Attachment tool definitions introduced in R08.
+     *
+     * @return list<array{name: string, description: string, scope: string, inputSchema: array<string, mixed>}>
+     */
+    public static function attachmentDefinitions(): array
+    {
+        $partArgs = [
+            'type' => 'object',
+            'required' => ['message_id', 'part_id'],
+            'properties' => [
+                'message_id' => ['type' => 'string', 'maxLength' => 512],
+                'part_id' => ['type' => 'string', 'maxLength' => 255],
+            ],
+            'additionalProperties' => false,
+        ];
+
+        return [
+            [
+                'name' => 'list_attachments',
+                'description' => 'List attachment metadata for a permitted message.',
+                'scope' => 'mail.read',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'required' => ['message_id'],
+                    'properties' => ['message_id' => ['type' => 'string', 'maxLength' => 512]],
+                    'additionalProperties' => false,
+                ],
+            ],
+            [
+                'name' => 'extract_attachment_text',
+                'description' => 'Extract bounded plain text from allowlisted text attachments.',
+                'scope' => 'mail.read',
+                'inputSchema' => $partArgs,
+            ],
+            [
+                'name' => 'download_attachment',
+                'description' => 'Return sanitized attachment bytes after rechecking grant authorization.',
+                'scope' => 'mail.read',
+                'inputSchema' => $partArgs,
+            ],
+        ];
+    }
+
+    /**
      * Validate tool arguments against known read definitions.
      *
      * @param array<string, mixed> $args
