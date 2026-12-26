@@ -192,7 +192,7 @@ final class NativeMailBackend implements MailBackend
         $uids = $this->storage()->search($folder, $search)->get();
         $uidvalidity = '1';
 
-        $uids = array_values(array_map('intval', $uids));
+        $uids = array_map('intval', $uids);
         $slice = array_slice($uids, max(0, $offset), max(1, min(100, $limit)));
         $out = [];
         foreach ($slice as $uid) {
