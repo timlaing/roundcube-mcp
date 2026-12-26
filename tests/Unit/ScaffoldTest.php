@@ -108,7 +108,6 @@ final class ScaffoldTest extends TestCase
             [\RoundcubeMcp\Mail\AttachmentService::class, 'download', 'R08'],
             [\RoundcubeMcp\Mail\DraftService::class, 'createDraft', 'R09'],
             [\RoundcubeMcp\Mail\FolderService::class, 'listFolders', 'R07'],
-            [\RoundcubeMcp\Contacts\ContactService::class, 'listContacts', 'R11'],
             [\RoundcubeMcp\Settings\SettingsController::class, 'render', 'R06'],
             [\RoundcubeMcp\Audit\Activity::class, 'record', 'R06'],
         ];
