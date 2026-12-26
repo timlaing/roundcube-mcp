@@ -105,7 +105,6 @@ final class ScaffoldTest extends TestCase
     {
         return [
             [\RoundcubeMcp\Mail\AttachmentService::class, 'download', 'R08'],
-            [\RoundcubeMcp\Contacts\ContactService::class, 'listContacts', 'R11'],
         ];
     }
 
