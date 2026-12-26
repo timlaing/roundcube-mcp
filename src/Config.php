@@ -152,6 +152,16 @@ final class Config
     }
 
     /**
+     * Plain string setting read with a fail-closed default.
+     */
+    public function stringValue(string $keySuffix, string $default): string
+    {
+        $value = ($this->get)(self::PREFIX . $keySuffix);
+
+        return is_string($value) && trim($value) !== '' ? trim($value) : $default;
+    }
+
+    /**
      * Bounded integer setting read with a fail-closed default.
      */
     public function intValue(string $keySuffix, int $default, int $min, int $max): int

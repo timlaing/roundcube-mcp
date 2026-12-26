@@ -58,9 +58,7 @@ class roundcube_mcp extends rcube_plugin // NOSONAR - Roundcube plugin conventio
     public function settingsPage(): void
     {
         $rcmail = rcmail::get_instance();
-        $userId = isset($rcmail->user) && is_object($rcmail->user)
-            ? (string) ($rcmail->user->ID ?? '')
-            : '';
+        $userId = (string) ($rcmail->user->ID ?? '');
 
         if ($userId === '') {
             return;

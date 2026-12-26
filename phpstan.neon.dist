@@ -8,6 +8,9 @@ parameters:
         - stubs/rcmail_utils.stub.php
         - stubs/rcube_db.stub.php
         - stubs/rcmail.stub.php
+        - stubs/rcube_imap.stub.php
+        - stubs/rcube_addressbook.stub.php
+        - stubs/rcube_smtp.stub.php
     phpVersion: 80200
     # R03 adds version-compatible Roundcube stubs and reviews the level.
     # Baseline only for verified unavoidable native API gaps (never new code).

@@ -130,7 +130,7 @@ final class MailService
             return null;
         }
 
-        $folder = base64_decode($parts[0], true);
+        $folder = base64_decode(strtr($parts[0], '-_', '+/'), true);
 
         return is_string($folder) && $folder !== '' ? $folder : null;
     }
