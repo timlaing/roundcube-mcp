@@ -1,13 +1,81 @@
 -- roundcube_mcp schema (MySQL/MariaDB)
---
--- Structure established by roadmap R03. Tables for grants/tokens (R04),
--- credentials/policy (R05) and activity (R06) are added by their owning
--- issues. Table names are rewritten with the Roundcube prefix by
--- rcube_db::exec_script().
---
--- Every statement must be idempotent: this file runs on each request until
--- the schema exists.
-
 CREATE TABLE IF NOT EXISTS `roundcube_mcp_schema` (
     `version` int NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `roundcube_mcp_clients` (
+    `client_id` varchar(100) NOT NULL,
+    `client_secret` varchar(255) DEFAULT NULL,
+    `redirect_uri` text NOT NULL,
+    `name` varchar(255) DEFAULT NULL,
+    `is_confidential` tinyint(1) NOT NULL DEFAULT 0,
+    PRIMARY KEY (`client_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `roundcube_mcp_grants` (
+    `id` int NOT NULL AUTO_INCREMENT,
+    `user_id` varchar(128) NOT NULL,
+    `client_id` varchar(100) NOT NULL,
+    `scopes` text NOT NULL,
+    `allowed_folders` text,
+    `hidden_folders` text,
+    `enabled` tinyint(1) NOT NULL DEFAULT 1,
+    `created_at` datetime NOT NULL,
+    `last_used_at` datetime DEFAULT NULL,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_user_client` (`user_id`,`client_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `roundcube_mcp_auth_codes` (
+    `code_id` varchar(255) NOT NULL,
+    `client_id` varchar(100) NOT NULL,
+    `user_id` varchar(128) NOT NULL,
+    `redirect_uri` text NOT NULL,
+    `scopes` text,
+    `expires_at` datetime NOT NULL,
+    `code_challenge` varchar(255) DEFAULT NULL,
+    `code_challenge_method` varchar(10) DEFAULT NULL,
+    `revoked` tinyint(1) NOT NULL DEFAULT 0,
+    PRIMARY KEY (`code_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `roundcube_mcp_access_tokens` (
+    `token_id` varchar(255) NOT NULL,
+    `client_id` varchar(100) NOT NULL,
+    `user_id` varchar(128) DEFAULT NULL,
+    `scopes` text,
+    `expires_at` datetime NOT NULL,
+    `revoked` tinyint(1) NOT NULL DEFAULT 0,
+    PRIMARY KEY (`token_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `roundcube_mcp_refresh_tokens` (
+    `token_id` varchar(255) NOT NULL,
+    `access_token_id` varchar(255) NOT NULL,
+    `client_id` varchar(100) NOT NULL,
+    `user_id` varchar(128) DEFAULT NULL,
+    `expires_at` datetime NOT NULL,
+    `revoked` tinyint(1) NOT NULL DEFAULT 0,
+    PRIMARY KEY (`token_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `roundcube_mcp_activity` (
+    `id` int NOT NULL AUTO_INCREMENT,
+    `user_id` varchar(128) NOT NULL,
+    `client_id` varchar(100) DEFAULT NULL,
+    `action` varchar(64) NOT NULL,
+    `outcome` varchar(32) NOT NULL,
+    `created_at` datetime NOT NULL,
+    PRIMARY KEY (`id`),
+    KEY `idx_user_time` (`user_id`,`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `roundcube_mcp_activity` (
+    `id` int NOT NULL AUTO_INCREMENT,
+    `user_id` varchar(128) NOT NULL,
+    `client_id` varchar(100) DEFAULT NULL,
+    `action` varchar(64) NOT NULL,
+    `outcome` varchar(32) NOT NULL,
+    `created_at` datetime NOT NULL,
+    PRIMARY KEY (`id`),
+    KEY `idx_user_time` (`user_id`,`created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

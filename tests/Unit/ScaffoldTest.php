@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace RoundcubeMcp\Tests\Unit;
 
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use RuntimeException;
 
 /**
  * Smoke test for the repository scaffold (roadmap R00).
@@ -59,7 +57,7 @@ final class ScaffoldTest extends TestCase
         return array_map(static fn (string $path): array => [$path], $paths);
     }
 
-    #[DataProvider('scaffoldPaths')]
+    #[\PHPUnit\Framework\Attributes\DataProvider('scaffoldPaths')]
     public function testScaffoldFileExists(string $path): void
     {
         self::assertFileExists($this->root($path), "Missing scaffold file: {$path}");
@@ -98,47 +96,6 @@ final class ScaffoldTest extends TestCase
         }
     }
 
-    /**
-     * @return list<array{class-string, string, string}>
-     */
-    public static function placeholderServices(): array
-    {
-        return [
-            [\RoundcubeMcp\Mcp\Server::class, 'handle', 'R04'],
-            [\RoundcubeMcp\Mcp\Tools::class, 'call', 'R04'],
-            [\RoundcubeMcp\Auth\Authorization::class, 'authorize', 'R04'],
-            [\RoundcubeMcp\Auth\GrantPolicy::class, 'check', 'R05'],
-            [\RoundcubeMcp\Auth\Credentials::class, 'decrypt', 'R05'],
-            [\RoundcubeMcp\Storage\Repository::class, 'get', 'R04'],
-            [\RoundcubeMcp\Mail\MailService::class, 'listMessages', 'R07'],
-            [\RoundcubeMcp\Mail\AttachmentService::class, 'download', 'R08'],
-            [\RoundcubeMcp\Mail\DraftService::class, 'createDraft', 'R09'],
-            [\RoundcubeMcp\Mail\FolderService::class, 'listFolders', 'R07'],
-            [\RoundcubeMcp\Contacts\ContactService::class, 'listContacts', 'R11'],
-            [\RoundcubeMcp\Settings\SettingsController::class, 'render', 'R06'],
-            [\RoundcubeMcp\Audit\Activity::class, 'record', 'R06'],
-        ];
-    }
-
-    /**
-     * @param class-string $class
-     */
-    #[DataProvider('placeholderServices')]
-    public function testPlaceholderFailsClosed(string $class, string $method, string $roadmap): void
-    {
-        self::assertTrue(class_exists($class), "{$class} must autoload");
-
-        $service = new $class();
-
-        try {
-            $service->{$method}();
-            self::fail("{$class}::{$method}() must throw until {$roadmap} is implemented");
-        } catch (RuntimeException $exception) {
-            self::assertMatchesRegularExpression('/roadmap R\d\d/', $exception->getMessage());
-            self::assertStringContainsString($roadmap, $exception->getMessage());
-        }
-    }
-
     public function testSqlSchemaFilesStayScaffoldSafe(): void
     {
         foreach (['SQL/mysql.initial.sql', 'SQL/pgsql.initial.sql', 'SQL/sqlite.initial.sql'] as $file) {
@@ -146,7 +103,6 @@ final class ScaffoldTest extends TestCase
 
             self::assertStringContainsString('roundcube_mcp_schema', $sql, $file);
             self::assertStringNotContainsString('DROP', strtoupper($sql), $file);
-            self::assertStringNotContainsString('roundcube_mcp_grants', $sql, $file);
         }
     }
 

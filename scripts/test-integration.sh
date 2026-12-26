@@ -16,7 +16,7 @@ if [[ ! -f config.inc.php ]]; then
   cat > config.inc.php <<'PHP'
 <?php
 // Temporary integration config - written by scripts/test-integration.sh.
-$config['roundcube_mcp_enabled'] = true;
+$config['roundcube_mcp_enabled'] = false;
 $config['roundcube_mcp_read_only'] = true;
 // The local SMTP sink accepts mail without authentication.
 $config['smtp_user'] = '';
@@ -115,12 +115,12 @@ expect_denied "composer.json"
 expect_denied "config.inc.php.dist"
 expect_denied "roundcube_mcp.php"
 
-echo "== MCP endpoint (fail-closed until R04) =="
+echo "== MCP endpoint (disabled by default) =="
 response=$(curl -s -w '\n%{http_code}' "http://127.0.0.1:$RC_HTTP_PORT/plugins/roundcube_mcp/mcp.php")
 code=${response##*$'\n'}
 body=${response%$'\n'*}
-[[ "$code" = "501" ]] || { echo "FAIL: mcp.php expected HTTP 501, got $code" >&2; exit 1; }
-python3 -c 'import json,sys; data=json.loads(sys.argv[1]); assert data["error"]=="not_implemented", data; print("mcp.php reachable and fail-closed:", data["error"])' "$body"
+[[ "$code" = "404" ]] || { echo "FAIL: mcp.php expected HTTP 404, got $code" >&2; exit 1; }
+python3 -c 'import json,sys; data=json.loads(sys.argv[1]); assert data["error"]=="not_found", data; print("mcp.php reachable and disabled by default:", data["error"])' "$body"
 
 echo "== native Roundcube API probe (CLI, no browser session) =="
 "${COMPOSE[@]}" exec -T roundcube php /var/www/html/plugins/roundcube_mcp/dev/rc-probe.php

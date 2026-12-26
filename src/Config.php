@@ -109,6 +109,26 @@ final class Config
     }
 
     /**
+     * Path to the protected key file used to encrypt stored backend credentials.
+     */
+    public function credentialKeyFile(): string
+    {
+        $value = ($this->get)(self::PREFIX . 'credential_key_file');
+
+        return is_string($value) ? trim($value) : '';
+    }
+
+    /**
+     * Directory holding OAuth key material (outside web root).
+     */
+    public function oauthKeyDir(): string
+    {
+        $value = ($this->get)(self::PREFIX . 'oauth_key_dir');
+
+        return is_string($value) ? trim($value) : '';
+    }
+
+    /**
      * Explicit trusted-proxy allowlist. Empty means trust no forwarded headers.
      *
      * @return list<string>
@@ -129,6 +149,14 @@ final class Config
         }
 
         return $proxies;
+    }
+
+    /**
+     * Bounded integer setting read with a fail-closed default.
+     */
+    public function intValue(string $keySuffix, int $default, int $min, int $max): int
+    {
+        return $this->int($keySuffix, $default, $min, $max);
     }
 
     private function bool(string $key, bool $default): bool
