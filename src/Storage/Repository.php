@@ -4,21 +4,539 @@ declare(strict_types=1);
 
 namespace RoundcubeMcp\Storage;
 
+use RoundcubeMcp\Auth\Entities\AccessToken as AccessTokenEntity;
+use RoundcubeMcp\Auth\Entities\AuthCode as AuthCodeEntity;
+use RoundcubeMcp\Auth\Entities\Client as ClientEntity;
+use RoundcubeMcp\Auth\Entities\RefreshToken as RefreshTokenEntity;
+use RoundcubeMcp\Auth\Entities\Scope as ScopeEntity;
+use RoundcubeMcp\Auth\Entities\User as UserEntity;
+use DateTimeImmutable;
+use League\OAuth2\Server\Entities\AccessTokenEntityInterface;
+use League\OAuth2\Server\Entities\AuthCodeEntityInterface;
+use League\OAuth2\Server\Entities\ClientEntityInterface;
+use League\OAuth2\Server\Entities\RefreshTokenEntityInterface;
+use League\OAuth2\Server\Entities\ScopeEntityInterface;
+use League\OAuth2\Server\Entities\UserEntityInterface;
 use RuntimeException;
 
 /**
  * Persistence boundary over the existing Roundcube database connection.
  *
- * Scaffold placeholder for roadmap R04; migrations land with their owning
- * issues and use parameterized queries only.
+ * Roundcube's rcube_db handle is obtained lazily through rcmail_utils so the
+ * same connection, table prefix and transaction support are reused. All SQL is
+ * parameterized.
  */
 final class Repository
 {
+    /** @var callable(): \rcube_db */
+    private $dbProvider;
+
     /**
-     * @throws RuntimeException Always, until R04 implements persistence.
+     * @param callable(): \rcube_db|null $dbProvider Override for tests.
      */
-    public function get(): never
+    public function __construct(?callable $dbProvider = null)
     {
-        throw new RuntimeException('Not implemented: persistence arrives in roadmap R04.');
+        $this->dbProvider = $dbProvider ?? static fn (): \rcube_db => \rcmail_utils::db();
+    }
+
+    public function db(): \rcube_db
+    {
+        $provider = $this->dbProvider;
+
+        return $provider();
+    }
+
+    public function table(string $name): string
+    {
+        return $this->db()->table_name($name);
+    }
+
+    // ---- clients ----
+
+    public function getClientEntity(string $clientIdentifier): ?ClientEntityInterface
+    {
+        $db = $this->db();
+        $result = $db->query(
+            'SELECT client_id, client_secret, redirect_uri, name, is_confidential FROM '
+            . $db->table_name('roundcube_mcp_clients') .
+            ' WHERE client_id = ?',
+            $clientIdentifier
+        );
+
+        if (!$result) {
+            return null;
+        }
+
+        $row = $db->fetch_assoc($result);
+        if (!is_array($row) || !isset($row['client_id']) || !is_string($row['client_id']) || $row['client_id'] === '') {
+            return null;
+        }
+
+        $client = new ClientEntity();
+        $client->setIdentifier($row['client_id']);
+        $client->setNameValue((string) ($row['name'] ?? ''));
+        $client->setRedirectUriValue((string) $row['redirect_uri']);
+        $client->setConfidential((bool) ($row['is_confidential'] ?? false));
+
+        return $client;
+    }
+
+    public function validateClient(string $clientIdentifier, ?string $clientSecret, ?string $grantType): bool
+    {
+        $client = $this->getClientEntity($clientIdentifier);
+        if ($client === null) {
+            return false;
+        }
+
+        // Confidential clients must present a matching secret.
+        if ($client->isConfidential()) {
+            if ($clientSecret === null) {
+                return false;
+            }
+            // Secret stored hashed in DB; compare via stored hash column.
+            $stored = $this->clientSecretHash($clientIdentifier);
+            if ($stored === null || !password_verify($clientSecret, $stored)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private function clientSecretHash(string $clientIdentifier): ?string
+    {
+        $db = $this->db();
+        $result = $db->query(
+            'SELECT client_secret FROM ' . $db->table_name('roundcube_mcp_clients') . ' WHERE client_id = ?',
+            $clientIdentifier
+        );
+
+        if (!$result) {
+            return null;
+        }
+
+        $row = $db->fetch_assoc($result);
+
+        return is_array($row) && isset($row['client_secret']) && is_string($row['client_secret'])
+            ? $row['client_secret']
+            : null;
+    }
+
+    /**
+     * @param string|string[] $redirectUri
+     */
+    public function upsertClient(
+        string $clientId,
+        string $name,
+        string|array $redirectUri,
+        bool $confidential = false,
+        ?string $secretHash = null
+    ): void {
+        $db = $this->db();
+        $redirect = is_array($redirectUri) ? implode(' ', $redirectUri) : $redirectUri;
+        $existing = $this->getClientEntity($clientId);
+
+        if ($existing === null) {
+            $db->query(
+                'INSERT INTO '
+                . $db->table_name('roundcube_mcp_clients') .
+                ' (client_id, client_secret, redirect_uri, name, is_confidential) VALUES (?, ?, ?, ?, ?)',
+                $clientId,
+                $secretHash,
+                $redirect,
+                $name,
+                $confidential ? 1 : 0
+            );
+        } else {
+            $db->query(
+                'UPDATE '
+                . $db->table_name('roundcube_mcp_clients') .
+                ' SET client_secret = ?, redirect_uri = ?, name = ?, is_confidential = ? WHERE client_id = ?',
+                $secretHash,
+                $redirect,
+                $name,
+                $confidential ? 1 : 0,
+                $clientId
+            );
+        }
+    }
+
+    // ---- scopes ----
+
+    public function getScopeEntityByIdentifier(string $identifier): ?ScopeEntityInterface
+    {
+        $allowed = [
+            'mail.read', 'folders.read', 'mail.write', 'mail.send',
+            'folders.write', 'contacts.read', 'contacts.write',
+        ];
+        if (!in_array($identifier, $allowed, true)) {
+            return null;
+        }
+
+        $scope = new ScopeEntity();
+        $scope->setIdentifier($identifier);
+
+        return $scope;
+    }
+
+    /**
+     * @param ScopeEntityInterface[] $scopes
+     * @return ScopeEntityInterface[]
+     */
+    public function finalizeScopes(
+        array $scopes,
+        string $grantType,
+        ClientEntityInterface $client,
+        ?string $userIdentifier = null,
+        ?string $authCodeId = null
+    ): array {
+        return array_values($scopes);
+    }
+
+    // ---- users ----
+
+    public function getUserEntityByUserCredentials(
+        string $username,
+        string $password,
+        string $grantType,
+        ClientEntityInterface $client
+    ): null {
+        // Password grant is not supported; native Roundcube login is used.
+        return null;
+    }
+
+    // ---- access tokens ----
+
+    /**
+     * @param ScopeEntityInterface[] $scopes
+     */
+    public function getNewToken(
+        ClientEntityInterface $client,
+        array $scopes,
+        ?string $userIdentifier = null
+    ): AccessTokenEntityInterface {
+        $token = new AccessTokenEntity();
+        $token->setClient($client);
+        foreach ($scopes as $scope) {
+            $token->addScope($scope);
+        }
+        if (is_string($userIdentifier) && $userIdentifier !== '') {
+            $token->setUserIdentifier($userIdentifier);
+        }
+
+        return $token;
+    }
+
+    public function persistNewAccessToken(AccessTokenEntityInterface $accessToken): void
+    {
+        $db = $this->db();
+        $scopes = implode(
+            ' ',
+            array_map(
+                static fn (ScopeEntityInterface $s): string => $s->getIdentifier(),
+                $accessToken->getScopes()
+            )
+        );
+        $db->query(
+            'INSERT INTO '
+            . $db->table_name('roundcube_mcp_access_tokens') .
+            ' (token_id, client_id, user_id, scopes, expires_at, revoked) VALUES (?, ?, ?, ?, ?, 0)',
+            $accessToken->getIdentifier(),
+            $accessToken->getClient()->getIdentifier(),
+            $accessToken->getUserIdentifier(),
+            $scopes,
+            $accessToken->getExpiryDateTime()->format('Y-m-d H:i:s')
+        );
+    }
+
+    public function revokeAccessToken(string $tokenId): void
+    {
+        $db = $this->db();
+        $db->query(
+            'UPDATE ' . $db->table_name('roundcube_mcp_access_tokens') . ' SET revoked = 1 WHERE token_id = ?',
+            $tokenId
+        );
+    }
+
+    public function isAccessTokenRevoked(string $tokenId): bool
+    {
+        $db = $this->db();
+        $result = $db->query(
+            'SELECT revoked FROM ' . $db->table_name('roundcube_mcp_access_tokens') . ' WHERE token_id = ?',
+            $tokenId
+        );
+
+        if (!$result) {
+            return true;
+        }
+
+        $row = $db->fetch_assoc($result);
+        if (!is_array($row)) {
+            return true;
+        }
+
+        return (int) ($row['revoked'] ?? 1) === 1;
+    }
+
+    public function getAccessTokenEntity(string $tokenId): ?AccessTokenEntityInterface
+    {
+        $db = $this->db();
+        $result = $db->query(
+            'SELECT token_id, client_id, user_id, scopes, expires_at, revoked FROM '
+            . $db->table_name('roundcube_mcp_access_tokens') .
+            ' WHERE token_id = ?',
+            $tokenId
+        );
+
+        if (!$result) {
+            return null;
+        }
+
+        $row = $db->fetch_assoc($result);
+        if (!is_array($row)) {
+            return null;
+        }
+
+        $client = $this->getClientEntity((string) $row['client_id']);
+        if ($client === null) {
+            return null;
+        }
+
+        $tokenId = (string) $row['token_id'];
+        $userId = (string) ($row['user_id'] ?? '');
+        if ($tokenId === '' || $userId === '') {
+            return null;
+        }
+
+        $token = new AccessTokenEntity();
+        $token->setIdentifier($tokenId);
+        $token->setClient($client);
+        $token->setUserIdentifier($userId);
+        $token->setExpiryDateTime(new DateTimeImmutable((string) $row['expires_at']));
+        foreach (explode(' ', (string) ($row['scopes'] ?? '')) as $scopeId) {
+            if ($scopeId !== '') {
+                $scope = $this->getScopeEntityByIdentifier($scopeId);
+                if ($scope instanceof ScopeEntityInterface) {
+                    $token->addScope($scope);
+                }
+            }
+        }
+
+        return $token;
+    }
+
+    // ---- auth codes ----
+
+    public function getNewAuthCode(): AuthCodeEntityInterface
+    {
+        return new AuthCodeEntity();
+    }
+
+    public function persistNewAuthCode(AuthCodeEntityInterface $authCode): void
+    {
+        $db = $this->db();
+        $scopes = implode(
+            ' ',
+            array_map(
+                static fn (ScopeEntityInterface $s): string => $s->getIdentifier(),
+                $authCode->getScopes()
+            )
+        );
+        $db->query(
+            'INSERT INTO '
+            . $db->table_name('roundcube_mcp_auth_codes') .
+            ' (code_id, client_id, user_id, redirect_uri, scopes, expires_at, '
+            . 'code_challenge, code_challenge_method, revoked) '
+            . 'VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)',
+            $authCode->getIdentifier(),
+            $authCode->getClient()->getIdentifier(),
+            $authCode->getUserIdentifier(),
+            $authCode->getRedirectUri(),
+            $scopes,
+            $authCode->getExpiryDateTime()->format('Y-m-d H:i:s'),
+            null,
+            null
+        );
+    }
+
+    public function revokeAuthCode(string $codeId): void
+    {
+        $db = $this->db();
+        $db->query(
+            'UPDATE ' . $db->table_name('roundcube_mcp_auth_codes') . ' SET revoked = 1 WHERE code_id = ?',
+            $codeId
+        );
+    }
+
+    public function isAuthCodeRevoked(string $codeId): bool
+    {
+        $db = $this->db();
+        $result = $db->query(
+            'SELECT revoked FROM ' . $db->table_name('roundcube_mcp_auth_codes') . ' WHERE code_id = ?',
+            $codeId
+        );
+
+        if (!$result) {
+            return true;
+        }
+
+        $row = $db->fetch_assoc($result);
+        if (!is_array($row)) {
+            return true;
+        }
+
+        return (int) ($row['revoked'] ?? 1) === 1;
+    }
+
+    public function getAuthCodeEntity(string $codeId): ?AuthCodeEntityInterface
+    {
+        $db = $this->db();
+        $result = $db->query(
+            'SELECT code_id, client_id, user_id, redirect_uri, scopes, expires_at, revoked FROM '
+            . $db->table_name('roundcube_mcp_auth_codes') .
+            ' WHERE code_id = ?',
+            $codeId
+        );
+
+        if (!$result) {
+            return null;
+        }
+
+        $row = $db->fetch_assoc($result);
+        if (!is_array($row)) {
+            return null;
+        }
+
+        if ((int) ($row['revoked'] ?? 1) === 1) {
+            return null;
+        }
+
+        $client = $this->getClientEntity((string) $row['client_id']);
+        if ($client === null) {
+            return null;
+        }
+
+        $codeId = (string) $row['code_id'];
+        $userId = (string) ($row['user_id'] ?? '');
+        $redirectUri = (string) $row['redirect_uri'];
+        if ($codeId === '' || $userId === '' || $redirectUri === '') {
+            return null;
+        }
+
+        $code = new AuthCodeEntity();
+        $code->setIdentifier($codeId);
+        $code->setClient($client);
+        $code->setUserIdentifier($userId);
+        $code->setRedirectUri($redirectUri);
+        $code->setExpiryDateTime(new DateTimeImmutable((string) $row['expires_at']));
+        foreach (explode(' ', (string) ($row['scopes'] ?? '')) as $scopeId) {
+            if ($scopeId !== '') {
+                $scope = $this->getScopeEntityByIdentifier($scopeId);
+                if ($scope instanceof ScopeEntityInterface) {
+                    $code->addScope($scope);
+                }
+            }
+        }
+
+        return $code;
+    }
+
+    // ---- refresh tokens ----
+
+    public function getNewRefreshToken(): RefreshTokenEntityInterface
+    {
+        return new RefreshTokenEntity();
+    }
+
+    public function persistNewRefreshToken(RefreshTokenEntityInterface $refreshToken): void
+    {
+        $db = $this->db();
+        $db->query(
+            'INSERT INTO '
+            . $db->table_name('roundcube_mcp_refresh_tokens') .
+            ' (token_id, access_token_id, client_id, user_id, expires_at, revoked) VALUES (?, ?, ?, ?, ?, 0)',
+            $refreshToken->getIdentifier(),
+            $refreshToken->getAccessToken()->getIdentifier(),
+            $refreshToken->getAccessToken()->getClient()->getIdentifier(),
+            $refreshToken->getAccessToken()->getUserIdentifier(),
+            $refreshToken->getExpiryDateTime()->format('Y-m-d H:i:s')
+        );
+    }
+
+    public function revokeRefreshToken(string $tokenId): void
+    {
+        $db = $this->db();
+        $db->query(
+            'UPDATE ' . $db->table_name('roundcube_mcp_refresh_tokens') . ' SET revoked = 1 WHERE token_id = ?',
+            $tokenId
+        );
+    }
+
+    public function isRefreshTokenRevoked(string $tokenId): bool
+    {
+        $db = $this->db();
+        $result = $db->query(
+            'SELECT revoked FROM ' . $db->table_name('roundcube_mcp_refresh_tokens') . ' WHERE token_id = ?',
+            $tokenId
+        );
+
+        if (!$result) {
+            return true;
+        }
+
+        $row = $db->fetch_assoc($result);
+        if (!is_array($row)) {
+            return true;
+        }
+
+        return (int) ($row['revoked'] ?? 1) === 1;
+    }
+
+    // ---- grants ----
+
+    /**
+     * @param string[] $scopes
+     */
+    public function createGrant(
+        string $userId,
+        string $clientId,
+        array $scopes,
+        ?string $allowedFolders = null,
+        ?string $hiddenFolders = null
+    ): void {
+        $db = $this->db();
+        $existing = $db->query(
+            'SELECT id FROM ' . $db->table_name('roundcube_mcp_grants') . ' WHERE user_id = ? AND client_id = ?',
+            $userId,
+            $clientId
+        );
+        $row = $existing ? $db->fetch_assoc($existing) : null;
+
+        if (is_array($row)) {
+            $db->query(
+                'UPDATE '
+                . $db->table_name('roundcube_mcp_grants') .
+                ' SET scopes = ?, allowed_folders = ?, hidden_folders = ?, '
+                . 'enabled = 1 WHERE user_id = ? AND client_id = ?',
+                implode(' ', $scopes),
+                $allowedFolders,
+                $hiddenFolders,
+                $userId,
+                $clientId
+            );
+        } else {
+            $db->query(
+                'INSERT INTO '
+                . $db->table_name('roundcube_mcp_grants') .
+                ' (user_id, client_id, scopes, allowed_folders, hidden_folders, '
+                . 'enabled, created_at) VALUES (?, ?, ?, ?, ?, 1, ?)',
+                $userId,
+                $clientId,
+                implode(' ', $scopes),
+                $allowedFolders,
+                $hiddenFolders,
+                date('Y-m-d H:i:s')
+            );
+        }
     }
 }
