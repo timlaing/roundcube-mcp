@@ -539,4 +539,91 @@ final class Repository
             );
         }
     }
+
+    /**
+     * Connected grants for a single user.
+     *
+     * @return list<array<string, string>>
+     */
+    public function getGrants(string $userId): array
+    {
+        if ($userId === '') {
+            return [];
+        }
+
+        $db = $this->db();
+        $result = $db->query(
+            'SELECT client_id, scopes, allowed_folders, hidden_folders, enabled, created_at, last_used_at FROM '
+            . $db->table_name('roundcube_mcp_grants') . ' WHERE user_id = ?',
+            $userId
+        );
+
+        if (!$result) {
+            return [];
+        }
+
+        $rows = [];
+        while ($row = $db->fetch_assoc($result)) {
+            $rows[] = [
+                'client_id' => (string) ($row['client_id'] ?? ''),
+                'scopes' => (string) ($row['scopes'] ?? ''),
+                'allowed_folders' => (string) ($row['allowed_folders'] ?? ''),
+                'hidden_folders' => (string) ($row['hidden_folders'] ?? ''),
+                'enabled' => (string) ($row['enabled'] ?? '0'),
+                'created_at' => (string) ($row['created_at'] ?? ''),
+                'last_used_at' => (string) ($row['last_used_at'] ?? ''),
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Revoke one client (or all clients) for a user: delete grants and revoke
+     * access and refresh tokens immediately.
+     */
+    public function revokeAccess(string $userId, ?string $clientId = null): void
+    {
+        if ($userId === '') {
+            return;
+        }
+
+        $db = $this->db();
+
+        if ($clientId === null) {
+            $db->query(
+                'UPDATE ' . $db->table_name('roundcube_mcp_access_tokens')
+                . ' SET revoked = 1 WHERE user_id = ?',
+                $userId
+            );
+            $db->query(
+                'UPDATE ' . $db->table_name('roundcube_mcp_refresh_tokens')
+                . ' SET revoked = 1 WHERE user_id = ?',
+                $userId
+            );
+            $db->query(
+                'DELETE FROM ' . $db->table_name('roundcube_mcp_grants') . ' WHERE user_id = ?',
+                $userId
+            );
+        } else {
+            $db->query(
+                'UPDATE ' . $db->table_name('roundcube_mcp_access_tokens')
+                . ' SET revoked = 1 WHERE user_id = ? AND client_id = ?',
+                $userId,
+                $clientId
+            );
+            $db->query(
+                'UPDATE ' . $db->table_name('roundcube_mcp_refresh_tokens')
+                . ' SET revoked = 1 WHERE user_id = ? AND client_id = ?',
+                $userId,
+                $clientId
+            );
+            $db->query(
+                'DELETE FROM ' . $db->table_name('roundcube_mcp_grants')
+                . ' WHERE user_id = ? AND client_id = ?',
+                $userId,
+                $clientId
+            );
+        }
+    }
 }
