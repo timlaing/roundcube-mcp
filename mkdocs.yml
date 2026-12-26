@@ -32,6 +32,7 @@ nav:
       - Architecture: development/architecture.md
       - Contributing: development/contributing.md
       - Testing: development/testing.md
+      - Verification evidence: development/verification.md
       - Releasing: development/releasing.md
 
 markdown_extensions:

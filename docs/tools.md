@@ -1,9 +1,11 @@
 # Tool reference
 
-!!! warning "Proposed contract - none implemented"
-These 26 tools are the proposed v1.0 contract (exception: names/schemas are
-finalized per roadmap R07-R11 after SDK tests). The scaffold implements
-nothing; every placeholder fails closed.
+!!! warning "Pre-v1 preview - all 26 definitions registered"
+All 26 tools below are registered with the MCP SDK and dispatched through the
+central scope/folder policy layer to native Roundcube adapters (R07-R11).
+This is a pre-v1 preview: end-to-end client verification, full platform matrix
+and the mandatory release review gate are tracked in R14/R15. Returned mail is
+untrusted content.
 
 | Tool                      | Key input                                                  | Operation                                           | Permission                      |
 | ------------------------- | ---------------------------------------------------------- | --------------------------------------------------- | ------------------------------- |
