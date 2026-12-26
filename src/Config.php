@@ -151,6 +151,14 @@ final class Config
         return $proxies;
     }
 
+    /**
+     * Bounded integer setting read with a fail-closed default.
+     */
+    public function intValue(string $keySuffix, int $default, int $min, int $max): int
+    {
+        return $this->int($keySuffix, $default, $min, $max);
+    }
+
     private function bool(string $key, bool $default): bool
     {
         $value = ($this->get)(self::PREFIX . $key);

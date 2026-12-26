@@ -104,7 +104,6 @@ final class ScaffoldTest extends TestCase
     public static function placeholderServices(): array
     {
         return [
-            [\RoundcubeMcp\Mail\AttachmentService::class, 'download', 'R08'],
             [\RoundcubeMcp\Mail\DraftService::class, 'createDraft', 'R09'],
             [\RoundcubeMcp\Contacts\ContactService::class, 'listContacts', 'R11'],
         ];
