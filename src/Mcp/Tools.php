@@ -402,14 +402,30 @@ final class Tools
     }
 
     /**
-     * Validate tool arguments against known read definitions.
+     * All 26 advertised tool definitions (R07-R11).
+     *
+     * @return list<array{name: string, description: string, scope: string, inputSchema: array<string, mixed>}>
+     */
+    public static function allDefinitions(): array
+    {
+        return array_merge(
+            self::readDefinitions(),
+            self::attachmentDefinitions(),
+            self::draftDefinitions(),
+            self::managementDefinitions(),
+            self::contactDefinitions()
+        );
+    }
+
+    /**
+     * Validate tool arguments against known definitions.
      *
      * @param array<string, mixed> $args
      * @throws InvalidArgumentException on unknown tool or missing required argument.
      */
     public static function validateCall(string $name, array $args): void
     {
-        foreach (self::readDefinitions() as $definition) {
+        foreach (self::allDefinitions() as $definition) {
             if ($definition['name'] !== $name) {
                 continue;
             }
