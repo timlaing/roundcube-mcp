@@ -18,6 +18,7 @@ final class MutationService
     public function __construct(
         private readonly MutationBackend $backend,
         private readonly GrantPolicy $policy,
+        private readonly int $maxBatch = self::MAX_BATCH,
     ) {
     }
 
@@ -172,7 +173,7 @@ final class MutationService
     private function permittedIds(array $messageIds, array $allowed, array $hidden): array
     {
         $out = [];
-        foreach (array_slice($messageIds, 0, self::MAX_BATCH) as $messageId) {
+        foreach (array_slice($messageIds, 0, max(1, min(self::MAX_BATCH, $this->maxBatch))) as $messageId) {
             $parts = explode(':', $messageId);
             if (count($parts) !== 3) {
                 continue;

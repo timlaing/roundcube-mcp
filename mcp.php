@@ -30,11 +30,23 @@ $request = $psr17->createServerRequest(
     . ($_SERVER['REQUEST_URI'] ?? '/')
 );
 
+if (isset($_SERVER['CONTENT_TYPE']) && is_string($_SERVER['CONTENT_TYPE'])) {
+    $request = $request->withHeader('Content-Type', $_SERVER['CONTENT_TYPE']);
+}
+if (isset($_SERVER['CONTENT_LENGTH']) && is_string($_SERVER['CONTENT_LENGTH'])) {
+    $request = $request->withHeader('Content-Length', $_SERVER['CONTENT_LENGTH']);
+}
+
 // Read request body.
 $body = file_get_contents('php://input');
 if (is_string($body) && $body !== '') {
     $stream = $psr17->createStream($body);
     $request = $request->withBody($stream);
+    if (str_contains(strtolower($request->getHeaderLine('Content-Type')), 'application/x-www-form-urlencoded')) {
+        $parsed = [];
+        parse_str($body, $parsed);
+        $request = $request->withParsedBody($parsed);
+    }
 }
 
 foreach ($_SERVER as $key => $value) {
@@ -54,7 +66,7 @@ if (!$config->enabled()) {
 }
 
 $repository = new Repository();
-(new \RoundcubeMcp\Storage\Migrations(dirname(__DIR__) . '/SQL'))->ensureSchema();
+(new \RoundcubeMcp\Storage\Migrations(__DIR__ . '/SQL'))->ensureSchema();
 $authorization = new Authorization($repository, $config);
 
 $route = $_GET['route'] ?? ($_SERVER['PATH_INFO'] ?? '/');
@@ -65,9 +77,36 @@ if ($route === '') {
 
 $base = $config->publicBaseUrl();
 if ($base === '') {
-    // Derive from request as a fallback (not trusted for production).
-    $base = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' : 'http')
-        . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost');
+    http_response_code(503);
+    echo json_encode(['error' => 'not_configured', 'message' => 'roundcube_mcp_public_base_url must be an HTTPS URL.']);
+    exit;
+}
+
+$baseParts = parse_url($base);
+$expectedHost = strtolower((string) ($baseParts['host'] ?? ''));
+$host = strtolower((string) ($_SERVER['HTTP_HOST'] ?? ''));
+$actualHost = explode(':', $host)[0];
+
+if ($actualHost !== $expectedHost) {
+    http_response_code(400);
+    echo json_encode(['error' => 'invalid_host']);
+    exit;
+}
+
+$origin = $_SERVER['HTTP_ORIGIN'] ?? null;
+if (is_string($origin) && $origin !== '') {
+    $originParts = parse_url($origin);
+    $expectedScheme = strtolower((string) ($baseParts['scheme'] ?? 'https'));
+    $originScheme = strtolower((string) ($originParts['scheme'] ?? ''));
+    $originHost = strtolower((string) ($originParts['host'] ?? ''));
+
+    if ($originScheme !== $expectedScheme || $originHost !== $expectedHost) {
+        http_response_code(403);
+        echo json_encode(['error' => 'invalid_origin']);
+        exit;
+    }
+    header('Access-Control-Allow-Origin: ' . $origin);
+    header('Vary: Origin');
 }
 
 $respond = static function (Response $response): void {
@@ -77,9 +116,18 @@ $respond = static function (Response $response): void {
             header($name . ': ' . $value, false);
         }
     }
+    $response->getBody()->rewind();
     echo $response->getBody()->getContents();
     exit;
 };
+
+$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+$postRoutes = ['token', 'oauth/token', 'revoke', 'oauth/revoke'];
+if (in_array($route, $postRoutes, true) && $method !== 'POST') {
+    http_response_code(405);
+    echo json_encode(['error' => 'method_not_allowed']);
+    exit;
+}
 
 try {
     switch ($route) {
@@ -92,16 +140,102 @@ try {
             }
 
             if ($userId === null || $userId === '') {
-                // Redirect to Roundcube login.
-                $loginUrl = INSTALL_PATH . '?_task=login';
+                // Redirect to Roundcube login at the configured origin.
+                $loginUrl = ($baseParts['scheme'] ?? 'https') . '://'
+                    . ($baseParts['host'] ?? '')
+                    . (isset($baseParts['port']) ? ':' . $baseParts['port'] : '')
+                    . '/?_task=login';
                 header('Location: ' . $loginUrl, true, 302);
                 exit;
             }
 
             $server = $authorization->authorizationServer();
             $authRequest = $server->validateAuthorizationRequest($request);
+            $policy = new \RoundcubeMcp\Auth\GrantPolicy();
+            $client = $authRequest->getClient();
+            $clientId = $client->getIdentifier();
+            $esc = static fn (string $s): string => htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            $keyFile = $config->oauthKeyDir() . '/encryption.key';
+            if ($config->oauthKeyDir() === '' || !is_file($keyFile) || !is_readable($keyFile)) {
+                $respond(new Response(503, ['Content-Type' => 'application/json'], json_encode(['error' => 'not_configured'])));
+            }
+            $csrfSecret = trim((string) file_get_contents($keyFile));
+            $state = $_GET['state'] ?? ($_POST['state'] ?? '');
+            $state = is_string($state) ? $state : '';
+            $challenge = $_GET['code_challenge'] ?? ($_POST['code_challenge'] ?? '');
+            $challenge = is_string($challenge) ? $challenge : '';
+            $csrf = rtrim(strtr(base64_encode(hash_hmac(
+                'sha256',
+                $userId . "\0" . $clientId . "\0" . $state . "\0" . $challenge,
+                $csrfSecret,
+                true
+            )), '+/', '-_'), '=');
 
-            // Auto-approve (consent UI arrives in R06); bind to authenticated user.
+            if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+                $html = '<!doctype html><html lang="en"><meta charset="utf-8"><title>MCP consent</title>'
+                    . '<h1>Allow AI access</h1><p>' . $esc($client->getName() !== '' ? $client->getName() : $clientId)
+                    . ' requests access to your mailbox.</p><form method="post">'
+                    . '<input type="hidden" name="_token" value="' . $esc($csrf) . '">';
+                foreach ($authRequest->getScopes() as $scope) {
+                    $id = $scope->getIdentifier();
+                    $html .= '<label><input type="checkbox" name="scopes[]" value="' . $esc($id) . '"> '
+                        . $esc($id) . '</label><br>';
+                }
+                $html .= '<label>Allowed folders (space-separated): '
+                    . '<input type="text" name="allowed_folders" value="INBOX"></label><br>'
+                    . '<label>Hidden folders (space-separated): '
+                    . '<input type="text" name="hidden_folders" value=""></label><br>'
+                    . '<button type="submit">Approve</button></form></html>';
+                $respond(new Response(200, ['Content-Type' => 'text/html; charset=utf-8'], $html));
+            }
+
+            $post = $request->getParsedBody();
+            if (!is_array($post) || !isset($post['_token']) || !is_string($post['_token'])
+                || !hash_equals($csrf, $post['_token'])
+            ) {
+                $respond(new Response(403, ['Content-Type' => 'application/json'], json_encode(['error' => 'invalid_csrf'])));
+            }
+
+            $requested = isset($post['scopes']) && is_array($post['scopes']) ? $post['scopes'] : [];
+            $approvedIds = [];
+            foreach ($requested as $scopeId) {
+                if (is_string($scopeId) && $policy->scopeKnown($scopeId)) {
+                    $approvedIds[] = $scopeId;
+                }
+            }
+
+            $controller = new \RoundcubeMcp\Settings\SettingsController(
+                $repository,
+                new \RoundcubeMcp\Auth\Credentials($repository, $config),
+                new \RoundcubeMcp\Audit\Activity($repository),
+                $config
+            );
+            $hiddenRaw = isset($post['hidden_folders']) && is_string($post['hidden_folders'])
+                ? trim($post['hidden_folders'])
+                : '';
+            $hiddenFolders = $hiddenRaw === '' ? [] : array_values(array_filter(explode(' ', $hiddenRaw), 'strlen'));
+            $allowedRaw = isset($post['allowed_folders']) && is_string($post['allowed_folders'])
+                ? trim($post['allowed_folders'])
+                : '';
+            $allowedFolders = array_values(array_diff(
+                $allowedRaw === '' ? [] : array_values(array_filter(explode(' ', $allowedRaw), 'strlen')),
+                $hiddenFolders
+            ));
+
+            if ($approvedIds === [] || !$controller->approveConsent($userId, $clientId, $approvedIds, $policy)) {
+                $respond(new Response(400, ['Content-Type' => 'application/json'], json_encode(['error' => 'no_scopes_approved'])));
+            }
+
+            $repository->createGrant($userId, $clientId, $approvedIds, implode(' ', $allowedFolders), implode(' ', $hiddenFolders));
+
+            $approvedScopes = [];
+            foreach ($authRequest->getScopes() as $scope) {
+                if (in_array($scope->getIdentifier(), $approvedIds, true)) {
+                    $approvedScopes[] = $scope;
+                }
+            }
+            $authRequest->setScopes($approvedScopes);
+
             $user = new \RoundcubeMcp\Auth\Entities\User();
             $user->setIdentifier($userId);
             $authRequest->setUser($user);
@@ -164,7 +298,6 @@ try {
             break;
 
         case 'mcp':
-        default:
             // Validate bearer token.
             $resourceServer = $authorization->resourceServer();
             $validated = null;
@@ -184,6 +317,7 @@ try {
             $scopes = is_array($tokenScopes)
                 ? array_values(array_filter(array_map('strval', $tokenScopes), 'is_string'))
                 : [];
+            $scopes = array_values(array_intersect($scopes, $config->allowedScopes()));
 
             $grant = null;
             foreach ($repository->getGrants((string) $userId) as $candidate) {
@@ -196,12 +330,25 @@ try {
             $allowed = $grant !== null && $grant['allowed_folders'] !== ''
                 ? array_values(array_filter(explode(' ', $grant['allowed_folders']), 'strlen'))
                 : [];
-            $hidden = $grant !== null && $grant['hidden_folders'] !== ''
-                ? array_values(array_filter(explode(' ', $grant['hidden_folders']), 'strlen'))
-                : [];
+            $hidden = array_values(array_unique(array_merge(
+                $config->hiddenFolders(),
+                $grant !== null && $grant['hidden_folders'] !== ''
+                    ? array_values(array_filter(explode(' ', $grant['hidden_folders']), 'strlen'))
+                    : []
+            )));
+
+            try {
+                (new \RoundcubeMcp\Auth\BackendSession(
+                    new \RoundcubeMcp\Auth\Credentials($repository, $config)
+                ))->authenticate($rcmail, (string) $userId);
+            } catch (RuntimeException $e) {
+                $respond(new Response(403, ['Content-Type' => 'application/json'], json_encode([
+                    'error' => 'reauthorization_required',
+                ])));
+            }
 
             $policy = new \RoundcubeMcp\Auth\GrantPolicy();
-            $nativeMail = new \RoundcubeMcp\Mail\NativeMailBackend();
+            $nativeMail = new \RoundcubeMcp\Mail\NativeMailBackend($config->maxBodyBytes());
             $nativeAttachments = new \RoundcubeMcp\Mail\NativeAttachmentBackend();
             $nativeDrafts = new \RoundcubeMcp\Mail\NativeDraftBackend($config);
             $nativeMutations = new \RoundcubeMcp\Mail\NativeMutationBackend();
@@ -213,7 +360,7 @@ try {
                 new \RoundcubeMcp\Mail\MailService($nativeMail, $policy),
                 new \RoundcubeMcp\Mail\AttachmentService($nativeAttachments, $policy, $config),
                 new \RoundcubeMcp\Mail\DraftService($nativeDrafts, $policy, $config),
-                new \RoundcubeMcp\Mail\MutationService($nativeMutations, $policy),
+                new \RoundcubeMcp\Mail\MutationService($nativeMutations, $policy, $config->maxBatchMessages()),
                 new \RoundcubeMcp\Contacts\ContactService($nativeContacts, $policy),
                 $repository,
                 new \RoundcubeMcp\Audit\Activity($repository)
@@ -223,6 +370,10 @@ try {
             $mcpServer = new McpServer($config, $executor, $context);
             $response = $mcpServer->handle($request, $userId);
             $respond($response);
+            break;
+
+        default:
+            $respond(new Response(404, ['Content-Type' => 'application/json'], json_encode(['error' => 'not_found'])));
             break;
     }
 } catch (\Throwable $e) {

@@ -53,16 +53,16 @@ CREATE TABLE IF NOT EXISTS roundcube_mcp_refresh_tokens (
     expires_at text NOT NULL,
     revoked integer NOT NULL DEFAULT 0
 );
-CREATE TABLE IF NOT EXISTS roundcube_mcp_activity (
-    id integer PRIMARY KEY AUTOINCREMENT,
-    user_id text NOT NULL,
-    client_id text,
-    action text NOT NULL,
-    outcome text NOT NULL,
-    created_at text NOT NULL
+
+CREATE TABLE IF NOT EXISTS roundcube_mcp_credentials (
+    user_id text NOT NULL PRIMARY KEY,
+    backend_user text NOT NULL,
+    secret blob NOT NULL,
+    nonce blob NOT NULL,
+    key_version integer NOT NULL DEFAULT 1,
+    created_at text NOT NULL,
+    updated_at text NOT NULL
 );
-CREATE INDEX IF NOT EXISTS idx_roundcube_mcp_activity_user_time
-    ON roundcube_mcp_activity (user_id, created_at);
 
 CREATE TABLE IF NOT EXISTS roundcube_mcp_activity (
     id integer PRIMARY KEY AUTOINCREMENT,

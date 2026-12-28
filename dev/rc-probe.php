@@ -19,6 +19,7 @@ declare(strict_types=1);
 
 define('INSTALL_PATH', getenv('RC_ROOT') ?: '/var/www/html/');
 require_once INSTALL_PATH . 'program/include/clisetup.php';
+require_once dirname(__DIR__) . '/vendor/autoload.php';
 
 use RoundcubeMcp\Storage\Migrations;
 
@@ -27,6 +28,16 @@ const ALICE = 'alice@example.test';
 const ALICE_PASSWORD = 'alice-pw'; // NOSONAR - synthetic fixture credential, not a secret
 
 $rcmail = rcmail::get_instance();
+
+// Load plugin-level config for the CLI context (web requests load it via init()).
+$pluginConfig = dirname(__DIR__) . '/config.inc.php';
+if (is_file($pluginConfig)) {
+    $config = [];
+    include $pluginConfig;
+    foreach ($config as $key => $value) {
+        $rcmail->config->set((string) $key, $value);
+    }
+}
 
 $results = [];
 

@@ -71,15 +71,17 @@ final class Server
     }
 
     /**
-     * @return \Closure(array<string, mixed>): array<string, mixed>
+     * @return \Closure(\Mcp\Server\RequestContext): array<string, mixed>
      */
     private function handlerFor(string $name): \Closure
     {
-        return function (array $args) use ($name): array {
+        return function (\Mcp\Server\RequestContext $requestContext) use ($name): array {
             if ($this->executor === null || $this->context === null) {
                 throw new RuntimeException("Tool backend is not configured (roadmap R07): {$name}");
             }
 
+            $rpcRequest = $requestContext->getRequest();
+            $args = $rpcRequest instanceof \Mcp\Schema\Request\CallToolRequest ? $rpcRequest->arguments : [];
             $clean = array_filter(
                 $args,
                 static fn (string $key): bool => !str_starts_with($key, '_'),

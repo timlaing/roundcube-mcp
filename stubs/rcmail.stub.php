@@ -15,6 +15,7 @@ class rcube_user_stub // NOSONAR - upstream API
 
 class rcmail // NOSONAR - upstream Roundcube class name
 {
+    public string $task = '';
     public rcube_user_stub $user;
     public mixed $config = null;
     public mixed $output = null;
@@ -24,7 +25,7 @@ class rcmail // NOSONAR - upstream Roundcube class name
     {
     }
 
-    public function request_token(): string // NOSONAR - upstream API
+    public function get_request_token(): string // NOSONAR - upstream API
     {
     }
 
@@ -37,6 +38,10 @@ class rcmail // NOSONAR - upstream Roundcube class name
     }
 
     public function smtp_init(bool $use_submit_conn = false): void // NOSONAR - upstream API
+    {
+    }
+
+    public function login(string $user, string $password, string $host = ''): bool // NOSONAR - upstream API
     {
     }
 }

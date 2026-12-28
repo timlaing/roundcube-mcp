@@ -17,15 +17,19 @@ class rcube_plugin // NOSONAR - upstream Roundcube class name
     {
     }
 
-    public function add_action(string $action, string|array $callback): void // NOSONAR - upstream API
+    public function register_action(string $action, string|array $callback): void // NOSONAR - upstream API
     {
     }
 
-    public function add_hook(string $event, string|array $callback, ?string $priority = null): void // NOSONAR - upstream API
+    public function register_handler(string $name, callable|string|array $callback): void // NOSONAR - upstream API
     {
     }
 
-    public function add_texts(string $dir, bool $load = false): void // NOSONAR - upstream API
+    public function add_hook(string $event, string|array $callback): void // NOSONAR - upstream API
+    {
+    }
+
+    public function add_texts(string $dir, bool|array $load = false): void // NOSONAR - upstream API
     {
     }
 }

@@ -129,6 +129,102 @@ final class Config
     }
 
     /**
+     * @return list<string>
+     */
+    public function allowedScopes(): array
+    {
+        return $this->stringList('allowed_scopes', [
+            'mail.read', 'folders.read', 'mail.write', 'mail.send',
+            'folders.write', 'contacts.read', 'contacts.write',
+        ]);
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function hiddenFolders(): array
+    {
+        return $this->stringList('hidden_folders', []);
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function defaultFolders(): array
+    {
+        return $this->stringList('default_folders', []);
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function textAttachmentTypes(): array
+    {
+        return $this->stringList('text_attachment_types', ['text/plain', 'text/csv']);
+    }
+
+    public function accessTokenTtl(): int
+    {
+        return $this->int('access_token_ttl', 900, 60, 86400);
+    }
+
+    public function refreshTokenTtl(): int
+    {
+        return $this->int('refresh_token_ttl', 2592000, 300, 31536000);
+    }
+
+    public function authorizationCodeTtl(): int
+    {
+        return $this->int('authorization_code_ttl', 120, 30, 600);
+    }
+
+    public function maxBatchMessages(): int
+    {
+        return $this->int('max_batch_messages', 25, 1, 100);
+    }
+
+    public function maxBodyBytes(): int
+    {
+        return $this->int('max_body_bytes', 262144, 1024, 10485760);
+    }
+
+    public function maxAttachmentBytes(): int
+    {
+        return $this->int('max_attachment_bytes', 5242880, 1024, 52428800);
+    }
+
+    public function maxAttachmentTextBytes(): int
+    {
+        return $this->int('max_attachment_text_bytes', 131072, 1024, 1048576);
+    }
+
+    public function auditRetentionDays(): int
+    {
+        return $this->int('audit_retention_days', 90, 1, 3650);
+    }
+
+    /**
+     * @param list<string> $default
+     * @return list<string>
+     */
+    private function stringList(string $key, array $default): array
+    {
+        $value = ($this->get)(self::PREFIX . $key);
+        if (!is_array($value)) {
+            return $default;
+        }
+
+        $out = [];
+        foreach ($value as $item) {
+            if (is_string($item) && trim($item) !== '') {
+                $out[] = trim($item);
+            }
+        }
+
+        return $out;
+    }
+
+    /**
      * Explicit trusted-proxy allowlist. Empty means trust no forwarded headers.
      *
      * @return list<string>

@@ -16,8 +16,6 @@ use RoundcubeMcp\Config;
  */
 final class AttachmentService
 {
-    private const DEFAULT_TEXT_TYPES = ['text/plain', 'text/csv'];
-
     public function __construct(
         private readonly AttachmentBackend $backend,
         private readonly GrantPolicy $policy,
@@ -79,11 +77,11 @@ final class AttachmentService
         array $hidden
     ): ?array {
         $part = $this->readAuthorizedPart($messageId, $partId, $scopes, $allowed, $hidden);
-        if ($part === null || !in_array($part['mime_type'], self::DEFAULT_TEXT_TYPES, true)) {
+        if ($part === null || !in_array($part['mime_type'], $this->config->textAttachmentTypes(), true)) {
             return null;
         }
 
-        $limit = $this->config->intValue('max_attachment_text_bytes', 131072, 1024, 1048576);
+        $limit = $this->config->maxAttachmentTextBytes();
         $text = mb_substr($part['content'], 0, $limit);
         // Strip control characters except tab/newline; never emit active HTML.
         $text = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', $text) ?? '';
@@ -161,7 +159,7 @@ final class AttachmentService
 
     private function maxAttachmentBytes(): int
     {
-        return $this->config->intValue('max_attachment_bytes', 5242880, 1024, 52428800);
+        return $this->config->maxAttachmentBytes();
     }
 
     private function folderFromId(string $messageId): ?string

@@ -1,0 +1,206 @@
+#!/usr/bin/env python3
+"""End-to-end OAuth + consent + MCP flow against the Ubuntu 26.04.1 / RC 1.6.11 replica.
+
+Synthetic fixture user only; no real mail. Standard library only.
+"""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import html
+import http.cookiejar
+import json
+import os
+import re
+import urllib.error
+import urllib.parse
+import urllib.request
+
+BASE = os.environ.get("VPS_BASE", "http://127.0.0.1:8180")
+PLUGIN = BASE + "/plugins/roundcube_mcp"
+CLIENT_ID = "codex"
+REDIRECT = "http://127.0.0.1:8765/callback"
+SCOPES = "mail.read folders.read"
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+jar = http.cookiejar.CookieJar()
+opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar), NoRedirect())
+
+
+def post_form(url: str, data: dict[str, str]) -> tuple[str, str]:
+    body = urllib.parse.urlencode(data).encode()
+    req = urllib.request.Request(url, data=body, method="POST")
+    req.add_header("Content-Type", "application/x-www-form-urlencoded")
+    try:
+        with opener.open(req, timeout=15) as r:
+            return r.geturl(), r.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as e:
+        return "", e.read().decode("utf-8", "replace")
+
+
+def get(url: str) -> tuple[int, str, dict[str, str]]:
+    try:
+        with opener.open(url, timeout=15) as r:
+            return r.status, r.read().decode("utf-8", "replace"), dict(r.headers)
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode("utf-8", "replace"), dict(e.headers)
+
+
+def main() -> int:
+    # 1. Roundcube native login (browser session, CSRF-protected).
+    status, login_html, _ = get(BASE + "/?_task=login")
+    assert status == 200
+    login_token = re.search(r'name="_token" value="([^"]+)"', login_html)
+    assert login_token, "Roundcube login token missing"
+    _, body = post_form(
+        BASE + "/?_task=login",
+        {
+            "_token": html.unescape(login_token.group(1)),
+            "_task": "login",
+            "_action": "login",
+            "_timezone": "_default_",
+            "_url": "_task=login",
+            "_user": "alice@example.test",
+            "_pass": "alice-pw",
+        },
+    )
+    assert "Oops" not in body and "loginform" not in body, "Roundcube login failed"
+
+    verifier = base64.urlsafe_b64encode(os.urandom(32)).rstrip(b"=").decode()
+    challenge = (
+        base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+    )
+
+    params = urllib.parse.urlencode(
+        {
+            "response_type": "code",
+            "client_id": CLIENT_ID,
+            "redirect_uri": REDIRECT,
+            "scope": SCOPES,
+            "state": "synthetic-state",
+            "code_challenge": challenge,
+            "code_challenge_method": "S256",
+        }
+    )
+    status, body, _ = get(PLUGIN + "/mcp.php?route=authorize&" + params)
+    assert status == 200, f"authorize GET failed: {status} {body[:200]}"
+    assert "Allow AI access" in body, "consent form not shown"
+
+    token = re.search(r'name="_token" value="([^"]+)"', body)
+    assert token, "CSRF token missing"
+    csrf = html.unescape(token.group(1))
+
+    # 2. Explicit consent POST.
+    data = [
+        ("_token", csrf),
+        ("scopes[]", "mail.read"),
+        ("scopes[]", "folders.read"),
+        ("allowed_folders", "INBOX Private"),
+        ("hidden_folders", "Private"),
+    ]
+    bodyencoded = urllib.parse.urlencode(data).encode()
+    req = urllib.request.Request(
+        PLUGIN + "/mcp.php?route=authorize&" + params,
+        data=bodyencoded,
+        method="POST",
+    )
+    req.add_header("Content-Type", "application/x-www-form-urlencoded")
+    try:
+        with opener.open(req, timeout=15) as r:
+            location = r.headers.get("Location", "")
+    except urllib.error.HTTPError as e:
+        location = e.headers.get("Location", "")
+        if not location:
+            raise AssertionError(f"consent POST failed: {e.code} {e.read().decode()[:300]}")
+    parsed = urllib.parse.parse_qs(urllib.parse.urlparse(location).query)
+    code = (parsed.get("code") or [""])[0]
+    assert code, f"no authorization code: {location}"
+    assert parsed.get("state") == ["synthetic-state"]
+
+    # 3. Token exchange with PKCE S256.
+    _, token_body = post_form(
+        PLUGIN + "/mcp.php?route=token",
+        {
+            "grant_type": "authorization_code",
+            "client_id": CLIENT_ID,
+            "redirect_uri": REDIRECT,
+            "code": code,
+            "code_verifier": verifier,
+        },
+    )
+    try:
+        token_data = json.loads(token_body)
+    except json.JSONDecodeError as exc:
+        raise AssertionError(f"token response invalid: {token_body[:400]}") from exc
+    assert "access_token" in token_data, f"token exchange failed: {token_body[:300]}"
+    bearer = token_data["access_token"]
+
+    # 4. MCP initialize and tools/call with bearer token.
+    def rpc(payload: dict) -> dict:
+        req = urllib.request.Request(
+            PLUGIN + "/mcp.php?route=mcp",
+            data=json.dumps(payload).encode(),
+            method="POST",
+            headers={
+                "Content-Type": "application/json",
+                "Accept": "application/json, text/event-stream",
+                "Authorization": "Bearer " + bearer,
+            },
+        )
+        try:
+            with opener.open(req, timeout=20) as r:
+                raw = r.read().decode()
+        except urllib.error.HTTPError as e:
+            raise AssertionError(
+                f"MCP {payload.get('method')} failed: {e.code} {e.read().decode()[:400]}"
+            )
+        if raw.lstrip().startswith("data:"):
+            raw = "\n".join(
+                line[5:].strip() for line in raw.splitlines() if line.startswith("data:")
+            )
+        return json.loads(raw)
+
+    init = rpc(
+        {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": {
+                "protocolVersion": "2025-03-26",
+                "capabilities": {},
+                "clientInfo": {"name": "synthetic-test", "version": "0.1"},
+            },
+        }
+    )
+    assert "result" in init, f"initialize failed: {init}"
+
+    call = rpc(
+        {
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "tools/call",
+            "params": {
+                "name": "list_folders",
+                "arguments": {},
+            },
+        }
+    )
+    assert "result" in call, f"tools/call failed: {call}"
+    text = json.dumps(call)
+    assert "INBOX" in text, f"INBOX missing: {text[:500]}"
+    assert "Private" not in text, f"hidden folder leaked: {text[:500]}"
+
+    print(
+        "PASS: OAuth PKCE + consent + token + MCP initialize + list_folders with hidden folder excluded"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

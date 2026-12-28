@@ -53,8 +53,8 @@ final class Credentials
                 'UPDATE ' . $db->table_name('roundcube_mcp_credentials')
                 . ' SET backend_user = ?, secret = ?, nonce = ?, key_version = 1, updated_at = ? WHERE user_id = ?',
                 $backendUser,
-                $cipher,
-                $nonce,
+                base64_encode($cipher),
+                base64_encode($nonce),
                 $now,
                 $userId
             );
@@ -65,8 +65,8 @@ final class Credentials
                 . 'created_at, updated_at) VALUES (?, ?, ?, ?, 1, ?, ?)',
                 $userId,
                 $backendUser,
-                $cipher,
-                $nonce,
+                base64_encode($cipher),
+                base64_encode($nonce),
                 $now,
                 $now
             );
@@ -116,6 +116,12 @@ final class Credentials
         $nonce = is_resource($nonce) ? stream_get_contents($nonce) : $nonce;
 
         if (!is_string($cipher) || !is_string($nonce)) {
+            return null;
+        }
+
+        $cipher = base64_decode($cipher, true);
+        $nonce = base64_decode($nonce, true);
+        if ($cipher === false || $nonce === false) {
             return null;
         }
 
