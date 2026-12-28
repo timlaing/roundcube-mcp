@@ -67,10 +67,25 @@ applies this guard automatically on boot.
 
 ## Synthetic replica and verification
 
+SQLite variant:
+
 ```sh
 cd dev/vps && docker compose up -d --build
+python3 dev/seed-fixtures.py
 python3 dev/vps/flow-test.py        # OAuth PKCE + consent + token + MCP tools/call
 ```
+
+MySQL variant (matching a MySQL-backed VPS):
+
+```sh
+cd dev/vps
+docker compose -f compose.yml -f compose.mysql.yml up -d --build
+python3 dev/seed-fixtures.py
+python3 dev/vps/flow-test.py
+```
+
+Both variants verify `list_folders` (hidden folders excluded), `list_messages`,
+`get_message` and ungranted-scope denial for `list_contacts`.
 
 Never install against a production mailbox for testing; use the synthetic
 environment only.
