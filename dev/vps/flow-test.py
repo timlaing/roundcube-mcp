@@ -196,8 +196,46 @@ def main() -> int:
     assert "INBOX" in text, f"INBOX missing: {text[:500]}"
     assert "Private" not in text, f"hidden folder leaked: {text[:500]}"
 
+    msgs = rpc(
+        {
+            "jsonrpc": "2.0",
+            "id": 3,
+            "method": "tools/call",
+            "params": {"name": "list_messages", "arguments": {"folder_id": "INBOX", "limit": 5}},
+        }
+    )
+    assert "result" in msgs, f"list_messages failed: {msgs}"
+    payload = json.loads(msgs["result"]["content"][0]["text"])
+    assert payload["messages"], f"no messages returned: {payload}"
+    first_id = payload["messages"][0]["id"]
+
+    detail = rpc(
+        {
+            "jsonrpc": "2.0",
+            "id": 4,
+            "method": "tools/call",
+            "params": {"name": "get_message", "arguments": {"message_id": first_id}},
+        }
+    )
+    assert "result" in detail, f"get_message failed: {detail}"
+    body = json.loads(detail["result"]["content"][0]["text"])
+    assert "subject" in body and "text" in body, f"unexpected message detail: {body}"
+
+    contacts = rpc(
+        {
+            "jsonrpc": "2.0",
+            "id": 5,
+            "method": "tools/call",
+            "params": {"name": "list_contacts", "arguments": {}},
+        }
+    )
+    assert "result" in contacts, f"list_contacts failed: {contacts}"
+    cbody = json.loads(contacts["result"]["content"][0]["text"])
+    assert cbody == {"contacts": []}, f"ungranted contacts scope leaked: {cbody}"
+
     print(
-        "PASS: OAuth PKCE + consent + token + MCP initialize + list_folders with hidden folder excluded"
+        "PASS: OAuth PKCE + consent + token + MCP initialize + list_folders "
+        "(hidden excluded) + list_messages + get_message + contacts scope denial"
     )
     return 0
 

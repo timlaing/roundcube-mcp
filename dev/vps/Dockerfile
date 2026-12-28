@@ -16,6 +16,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         php-gd \
         php-intl \
         php-mbstring \
+        php-mysql \
         php-sqlite3 \
         php-xml \
         php-zip \

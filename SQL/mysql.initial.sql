@@ -63,7 +63,7 @@ CREATE TABLE IF NOT EXISTS `roundcube_mcp_credentials` (
     `user_id` varchar(128) NOT NULL,
     `backend_user` varchar(255) NOT NULL,
     `secret` blob NOT NULL,
-    `nonce` varbinary(24) NOT NULL,
+    `nonce` varbinary(64) NOT NULL,
     `key_version` int NOT NULL DEFAULT 1,
     `created_at` datetime NOT NULL,
     `updated_at` datetime NOT NULL,

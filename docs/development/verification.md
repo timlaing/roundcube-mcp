@@ -28,7 +28,11 @@ Roundcube 1.6.11 + synthetic IMAP/SMTP stack. Verified on this replica:
 
 - `dev/vps/flow-test.py`: full OAuth authorization-code + S256 PKCE flow,
   CSRF-protected consent, token exchange, MCP `initialize`, and `tools/call`
-  for `list_folders` with hidden folder exclusion.
+  for `list_folders` (hidden folder exclusion), `list_messages`,
+  `get_message` and ungranted-scope denial for `list_contacts`. Verified on
+  both SQLite (`dev/vps/compose.yml`) and MySQL 8.4
+  (`dev/vps/compose.mysql.yml`). The MySQL run exposed and fixed an undersized
+  `nonce` column for base64-encoded nonces.
 - Native Roundcube settings tab renders at `?_task=settings&_action=plugin.roundcube_mcp`.
 - Key provisioning (`scripts/generate-keys.php`) and client registration
   (`scripts/register-oauth-client.php`) succeed.

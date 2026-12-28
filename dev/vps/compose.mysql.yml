@@ -1,0 +1,28 @@
+# MySQL overlay for the Ubuntu 26.04.1 / Roundcube 1.6.11 synthetic replica.
+# Usage: docker compose -f dev/vps/compose.yml -f dev/vps/compose.mysql.yml up -d --build
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: roundcube
+      MYSQL_USER: roundcube
+      MYSQL_PASSWORD: roundcube-synthetic-pw
+      MYSQL_ROOT_PASSWORD: root-synthetic-pw
+    ports:
+      - "${VPS_MYSQL_PORT:-3306}:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-proot-synthetic-pw"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  roundcube:
+    environment:
+      VPS_DB_TYPE: mysql
+    depends_on:
+      db:
+        condition: service_healthy
+      greenmail:
+        condition: service_started
+      mailpit:
+        condition: service_started

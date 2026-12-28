@@ -5,20 +5,27 @@ set -euo pipefail
 RC_ROOT=/var/www/roundcube
 PLUGIN_DIR="${RC_ROOT}/plugins/roundcube_mcp"
 
-cat > "${RC_ROOT}/config/config.inc.php" <<'PHP'
+DB_TYPE="${VPS_DB_TYPE:-sqlite}"
+if [ "${DB_TYPE}" = "mysql" ]; then
+    DSN='mysql://roundcube:roundcube-synthetic-pw@db/roundcube'
+else
+    DSN='sqlite:////var/roundcube/db/roundcube.sqlite'
+fi
+
+cat > "${RC_ROOT}/config/config.inc.php" <<PHP
 <?php
-$config = [];
-$config['db_dsnw'] = 'sqlite:////var/roundcube/db/roundcube.sqlite';
-$config['default_host'] = 'greenmail:3143';
-$config['default_port'] = 3143;
-$config['smtp_server'] = 'mailpit';
-$config['smtp_port'] = 1025;
-$config['smtp_user'] = '';
-$config['smtp_pass'] = '';
-$config['username_domain'] = 'example.test';
-$config['plugins'] = ['archive', 'zipdownload', 'roundcube_mcp'];
-$config['skin'] = 'elastic';
-$config['enable_installer'] = false;
+\$config = [];
+\$config['db_dsnw'] = '${DSN}';
+\$config['default_host'] = 'greenmail:3143';
+\$config['default_port'] = 3143;
+\$config['smtp_server'] = 'mailpit';
+\$config['smtp_port'] = 1025;
+\$config['smtp_user'] = '';
+\$config['smtp_pass'] = '';
+\$config['username_domain'] = 'example.test';
+\$config['plugins'] = ['archive', 'zipdownload', 'roundcube_mcp'];
+\$config['skin'] = 'elastic';
+\$config['enable_installer'] = false;
 PHP
 
 chown www-data:www-data "${RC_ROOT}/config/config.inc.php"
@@ -60,11 +67,15 @@ if ! grep -q "function_exists('array_first')" "${BOOTSTRAP}"; then
     '
 fi
 
-# Synthetic replica: reset the SQLite database on every boot.
-# Roundcube 1.6 auto-initialises an empty SQLite file on first connection.
-rm -f /var/roundcube/db/roundcube.sqlite
-touch /var/roundcube/db/roundcube.sqlite
-chown www-data:www-data /var/roundcube/db/roundcube.sqlite
+if [ "${DB_TYPE}" = "mysql" ]; then
+    # Synthetic replica: reset the MySQL schema on every boot.
+    php "${RC_ROOT}/bin/initdb.sh" --dir "${RC_ROOT}/SQL"
+else
+    # Roundcube 1.6 auto-initialises an empty SQLite file on first connection.
+    rm -f /var/roundcube/db/roundcube.sqlite
+    touch /var/roundcube/db/roundcube.sqlite
+    chown www-data:www-data /var/roundcube/db/roundcube.sqlite
+fi
 
 # Synthetic fixture: register Codex public client and enroll alice's credential.
 ROUNDCUBE_ROOT=/var/www/roundcube php "${PLUGIN_DIR}/scripts/register-oauth-client.php" \
