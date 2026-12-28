@@ -4,9 +4,8 @@ Any standard MCP client supporting remote Streamable HTTP and OAuth should
 work without client-specific server code. Claude is the planned second smoke
 test if a compatible version is available.
 
-!!! warning "Not connectable yet"
-There is no MCP endpoint in the scaffold. Verified client versions and
-limitations are documented as they are tested (roadmap R07 and later).
+Verified client versions and limitations are recorded here as client smoke
+tests complete.
 
 Notes:
 

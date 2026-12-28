@@ -23,11 +23,4 @@ else
   echo "SKIP: vendor/bin/phpunit is missing (run composer install; tooling lands in R01)" >&2
 fi
 
-echo "== Roadmap issues =="
-if command -v gh >/dev/null 2>&1; then
-  python3 scripts/check-roadmap.py
-else
-  echo "SKIP: gh is not available" >&2
-fi
-
 echo "== Done =="

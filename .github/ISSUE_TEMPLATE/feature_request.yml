@@ -5,8 +5,8 @@ body:
   - type: markdown
     attributes:
       value: |
-        Check the [roadmap](https://github.com/timlaing/roundcube-mcp/issues?q=label%3Aroadmap) first -
-        the plan intentionally keeps scope narrow (no AI inference, OCR, calendar, queues, etc.).
+        Check existing issues first - the project intentionally keeps scope narrow
+        (no AI inference, OCR, calendar, queues, etc.).
   - type: textarea
     id: problem
     attributes:
@@ -18,7 +18,7 @@ body:
     id: proposal
     attributes:
       label: Proposed solution
-      description: Smallest useful version; note if it maps to an existing roadmap ID.
+      description: Smallest useful version.
     validations:
       required: true
   - type: textarea

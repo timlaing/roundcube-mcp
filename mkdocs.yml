@@ -25,7 +25,6 @@ nav:
   - Troubleshooting: troubleshooting.md
   - Upgrading: upgrading.md
   - Release notes: release-notes.md
-  - Roadmap: roadmap.md
   - Development:
       - Implementation plan: development/implementation-plan.md
       - Bootstrap record: development/bootstrap-record.md

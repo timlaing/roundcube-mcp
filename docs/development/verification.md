@@ -1,4 +1,4 @@
-# Verification evidence (R14/R15)
+# Verification evidence
 
 This page records actual verification performed on the current `main` branch.
 It is updated as evidence lands; it does not claim checks that have not run.
@@ -45,7 +45,7 @@ All 26 proposed tools are registered in the MCP SDK server with JSON Schemas
 and dispatched via `ToolExecutor` through the central scope and folder policy
 layer. Tool calls fail closed when no authorized context is available.
 
-## Outstanding for R14/R15
+## Outstanding verification
 
 - End-to-end remote Codex client OAuth + consent + tool-call run against a
   synthetic HTTPS installation (the HTTP/OAuth protocol flow itself is verified

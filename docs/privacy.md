@@ -1,10 +1,6 @@
 # Privacy
 
-!!! warning "Scaffold"
-Controls described here are planned (roadmap R04-R06); nothing is
-implemented in the scaffold.
-
-## What the plugin is designed to do
+## What the plugin does
 
 - Store only what it needs: OAuth client/grant/token records, an encrypted
   backend credential, user settings and metadata-only activity.

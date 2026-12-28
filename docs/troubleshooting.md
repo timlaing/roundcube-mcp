@@ -1,10 +1,6 @@
 # Troubleshooting
 
-!!! warning "Pre-release scaffold"
-There is nothing to troubleshoot yet: the plugin does not activate any
-functionality and no release exists.
-
-When previews are available, this page will cover:
+This page covers the common setup issues:
 
 - Plugin enabled but no MCP endpoint (configuration/HTTPS requirements).
 - OAuth login or consent failures (redirect URI, PKCE, proxy headers).
@@ -13,5 +9,5 @@ When previews are available, this page will cover:
   auto-allowed).
 - Read-only or sending-disabled behaviour (separate switches).
 
-For now, use the [roadmap](roadmap.md) to see what exists, and open a GitHub
-issue with sanitized details only - never real mail, credentials or tokens.
+Open a GitHub issue with sanitized details only - never real mail,
+credentials or tokens.

@@ -1,10 +1,6 @@
 # Usage
 
-!!! warning "Not usable yet"
-No tools exist in the scaffold. This page describes the intended workflow
-from the implementation plan.
-
-Once implemented (roadmap R04-R11), the intended flow is:
+## Typical flow
 
 1. Enable the plugin and read-only access in Roundcube settings.
 2. Enrol an authorized backend credential for your mailbox (never your

@@ -7,7 +7,7 @@ namespace RoundcubeMcp\Tests\Unit;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Smoke test for the repository scaffold (roadmap R00).
+ * Smoke test for the repository scaffold.
  *
  * These assertions genuinely verify scaffold validity: required files exist,
  * manifests parse, safe defaults hold, placeholders fail closed and no fake
@@ -44,12 +44,12 @@ final class ScaffoldTest extends TestCase
             'tests/bootstrap.php', 'tests/Unit/ScaffoldTest.php',
             'dev/compose.yml', 'dev/README.md', 'dev/fixtures/README.md',
             'scripts/check.sh', 'scripts/test-integration.sh', 'scripts/package.sh',
-            'scripts/release-verify.sh', 'scripts/bootstrap-roadmap.sh', 'scripts/check-roadmap.py',
+            'scripts/release-verify.sh',
             'docs/index.md', 'docs/installation.md', 'docs/configuration.md', 'docs/usage.md',
             'docs/clients/codex.md', 'docs/clients/opencode.md', 'docs/clients/other.md',
             'docs/tools.md', 'docs/security.md', 'docs/privacy.md',
             'docs/troubleshooting.md', 'docs/upgrading.md', 'docs/release-notes.md',
-            'docs/roadmap.md', 'docs/development/architecture.md',
+            'docs/development/architecture.md',
             'docs/development/contributing.md', 'docs/development/testing.md',
             'docs/development/releasing.md', 'docs/development/implementation-plan.md',
         ];

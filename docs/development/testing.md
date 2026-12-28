@@ -1,9 +1,5 @@
 # Testing
 
-!!! warning "Scaffold"
-Only the scaffold smoke test exists. The synthetic environment arrives in
-roadmap R02; full matrices in R14.
-
 ## Local commands
 
 ```sh
@@ -14,7 +10,7 @@ composer test          # PHPUnit, no coverage
 composer test:coverage # PHPUnit with coverage (needs pcov/xdebug)
 composer check         # lint + analyse + test
 uv run --locked --no-build mkdocs build --strict  # documentation
-scripts/check.sh       # PHP syntax, manifest, roadmap issues, available tooling
+scripts/check.sh       # PHP syntax, manifest, PHPStan, PHPCS, PHPUnit
 ```
 
 ## CI checks
@@ -35,7 +31,7 @@ on PRs and `Code quality` (SonarQube Cloud scan using `SONAR_TOKEN`).
 Not yet authorized (owner action): Codecov upload and CodeRabbit/Copilot
 reviews - these are recorded placeholders, never fake passes.
 
-## Planned layers
+## Test layers
 
 | Layer       | Tool                                           | Scope                                             |
 | ----------- | ---------------------------------------------- | ------------------------------------------------- |
