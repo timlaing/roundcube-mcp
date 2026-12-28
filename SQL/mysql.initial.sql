@@ -58,15 +58,16 @@ CREATE TABLE IF NOT EXISTS `roundcube_mcp_refresh_tokens` (
     `revoked` tinyint(1) NOT NULL DEFAULT 0,
     PRIMARY KEY (`token_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-CREATE TABLE IF NOT EXISTS `roundcube_mcp_activity` (
-    `id` int NOT NULL AUTO_INCREMENT,
+
+CREATE TABLE IF NOT EXISTS `roundcube_mcp_credentials` (
     `user_id` varchar(128) NOT NULL,
-    `client_id` varchar(100) DEFAULT NULL,
-    `action` varchar(64) NOT NULL,
-    `outcome` varchar(32) NOT NULL,
+    `backend_user` varchar(255) NOT NULL,
+    `secret` blob NOT NULL,
+    `nonce` varbinary(24) NOT NULL,
+    `key_version` int NOT NULL DEFAULT 1,
     `created_at` datetime NOT NULL,
-    PRIMARY KEY (`id`),
-    KEY `idx_user_time` (`user_id`,`created_at`)
+    `updated_at` datetime NOT NULL,
+    PRIMARY KEY (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `roundcube_mcp_activity` (

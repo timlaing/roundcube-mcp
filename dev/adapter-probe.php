@@ -12,6 +12,7 @@ declare(strict_types=1);
  */
 define('INSTALL_PATH', getenv('RC_ROOT') ?: '/var/www/html/');
 require_once INSTALL_PATH . 'program/include/clisetup.php';
+require_once dirname(__DIR__) . '/vendor/autoload.php';
 
 use RoundcubeMcp\Auth\GrantPolicy;
 use RoundcubeMcp\Config;

@@ -52,11 +52,11 @@ final class Authorization
         $grant = new AuthCodeGrant(
             $authCodeRepository,
             $refreshTokenRepository,
-            new \DateInterval('PT2M')
+            new \DateInterval('PT' . $this->config->authorizationCodeTtl() . 'S')
         );
-        $grant->setRefreshTokenTTL(new \DateInterval('P30D'));
+        $grant->setRefreshTokenTTL(new \DateInterval('PT' . $this->config->refreshTokenTtl() . 'S'));
 
-        $server->enableGrantType($grant, new \DateInterval('PT15M'));
+        $server->enableGrantType($grant, new \DateInterval('PT' . $this->config->accessTokenTtl() . 'S'));
 
         return $server;
     }

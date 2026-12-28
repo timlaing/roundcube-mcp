@@ -14,6 +14,10 @@ use RuntimeException;
  */
 final class NativeMailBackend implements MailBackend
 {
+    public function __construct(private readonly int $maxBodyBytes = 262144)
+    {
+    }
+
     public function listFolders(): array
     {
         $out = [];
@@ -95,7 +99,7 @@ final class NativeMailBackend implements MailBackend
             return null;
         }
 
-        $body = $this->storage()->get_message_part($ref['uid'], 1, null, null, null, false, 262144, true);
+        $body = $this->storage()->get_message_part($ref['uid'], 1, null, null, null, false, $this->maxBodyBytes, true);
 
         return [
             'id' => $messageId,
@@ -103,8 +107,8 @@ final class NativeMailBackend implements MailBackend
             'to' => $this->headerValue($header, 'to'),
             'subject' => $this->headerValue($header, 'subject'),
             'date' => $this->headerValue($header, 'date'),
-            'text' => is_string($body) ? mb_substr($body, 0, 262144) : '',
-            'truncated' => is_string($body) && strlen($body) >= 262144,
+            'text' => is_string($body) ? mb_substr($body, 0, $this->maxBodyBytes) : '',
+            'truncated' => is_string($body) && strlen($body) >= $this->maxBodyBytes,
         ];
     }
 

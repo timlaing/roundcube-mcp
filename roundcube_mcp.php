@@ -11,6 +11,11 @@
  */
 class roundcube_mcp extends rcube_plugin // NOSONAR - Roundcube plugin convention
 {
+    /** @var bool */
+    public $noajax = true; // NOSONAR - upstream property
+    /** @var bool */
+    public $noframe = true; // NOSONAR - upstream property
+
     public function init(): void
     {
         $this->load_config();
@@ -28,9 +33,11 @@ class roundcube_mcp extends rcube_plugin // NOSONAR - Roundcube plugin conventio
             return;
         }
 
-        $this->add_texts('localization/', true);
-        $this->add_hook('settings_actions', [$this, 'settingsActions']);
-        $this->add_action('plugin.roundcube_mcp', [$this, 'settingsPage']);
+        if (rcmail::get_instance()->task === 'settings') {
+            $this->add_texts('localization/', ['roundcube_mcp']);
+            $this->add_hook('settings_actions', [$this, 'settingsActions']);
+            $this->register_action('plugin.roundcube_mcp', [$this, 'settingsPage']);
+        }
     }
 
     /**
@@ -77,14 +84,14 @@ class roundcube_mcp extends rcube_plugin // NOSONAR - Roundcube plugin conventio
             $config
         );
 
-        $token = (string) $rcmail->request_token();
+        $token = (string) $rcmail->get_request_token();
 
         if (isset($_POST['rcmcp_action'])) {
             $controller->handle($_POST, $userId, $token);
         }
 
-        $html = $controller->render($userId, $token);
-        $rcmail->output->addHTML($html);
+        $this->register_handler('plugin.body', static fn (): string => $controller->render($userId, $token));
+        $rcmail->output->set_pagetitle('AI (MCP) access');
         $rcmail->output->send('plugin');
     }
 }

@@ -21,6 +21,20 @@ the authorized fixture account and no browser session. Verified:
 - Attachment metadata service call on permitted messages.
 - Personal address book create/search through native Roundcube APIs.
 
+## Ubuntu 26.04.1 / Roundcube 1.6.11 replica
+
+`dev/vps/compose.yml` builds an Ubuntu 26.04.1 LTS (PHP 8.5.4) + Apache +
+Roundcube 1.6.11 + synthetic IMAP/SMTP stack. Verified on this replica:
+
+- `dev/vps/flow-test.py`: full OAuth authorization-code + S256 PKCE flow,
+  CSRF-protected consent, token exchange, MCP `initialize`, and `tools/call`
+  for `list_folders` with hidden folder exclusion.
+- Native Roundcube settings tab renders at `?_task=settings&_action=plugin.roundcube_mcp`.
+- Key provisioning (`scripts/generate-keys.php`) and client registration
+  (`scripts/register-oauth-client.php`) succeed.
+- Requires the PHP 8.5 `array_first()` polyfill guard in Roundcube 1.6.11 and
+  `CGIPassAuth On` in Apache so bearer tokens reach PHP.
+
 ## Tool surface
 
 All 26 proposed tools are registered in the MCP SDK server with JSON Schemas
@@ -29,8 +43,9 @@ layer. Tool calls fail closed when no authorized context is available.
 
 ## Outstanding for R14/R15
 
-- End-to-end remote Codex OAuth + consent + tool-call run against a synthetic
-  HTTPS installation.
+- End-to-end remote Codex client OAuth + consent + tool-call run against a
+  synthetic HTTPS installation (the HTTP/OAuth protocol flow itself is verified
+  by `dev/vps/flow-test.py`).
 - Full supported Roundcube/PHP/DB matrix (both RC 1.6/1.7 lines; MySQL,
   PostgreSQL, SQLite; PHP 8.2+ as asserted by actual runs).
 - Coverage >=80% overall and >=90% changed lines (Codecov/Sonar quality gate).
