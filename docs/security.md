@@ -1,9 +1,5 @@
 # Security
 
-!!! warning "Scaffold"
-The security model below is the design from the implementation plan. None
-of it is implemented yet; no security claim can be made about the scaffold.
-
 ## Design principles
 
 - **Disabled on install, read-only when enabled.** Writes and sending are
@@ -31,4 +27,4 @@ Advisories. See the repository `SECURITY.md`.
 ## Development rules
 
 Never test with real credentials or a real mailbox; use the synthetic
-environment (roadmap R02). No TLS verification bypass anywhere.
+environment. No TLS verification bypass anywhere.

@@ -1,8 +1,6 @@
 # Upgrading
 
-There are no releases yet, so there is nothing to upgrade from.
-
-Planned procedure (roadmap R13, `docs/development/releasing.md`):
+## Procedure
 
 1. Back up the Roundcube config, database and protected key material.
 2. Install the compatible new code.
@@ -13,6 +11,6 @@ Planned procedure (roadmap R13, `docs/development/releasing.md`):
 Releases use CalVer `YYYY.MM.N` (year, month, patch counter within the month).
 Upgrade notes per release appear in `CHANGELOG.md` and the release notes.
 
-Planned distribution: Composer package `timlaing/roundcube-mcp` (not yet
-published) or the signed release ZIP with its `SHA256SUMS` and CycloneDX SBOM.
-Verify checksums before installing.
+Distribution: Composer package `timlaing/roundcube-mcp` or the release ZIP
+with its `SHA256SUMS`, provenance attestation and CycloneDX SBOM. Verify
+checksums before installing.

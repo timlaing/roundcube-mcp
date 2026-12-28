@@ -6,8 +6,8 @@ no manual version fields in the code.
 
 ## Status
 
-No release exists yet. The tooling below is implemented (roadmap R13) and runs
-in CI; publication is a separate owner-authorized action (R15).
+The tooling below is implemented and runs in CI; publication is a separate
+owner-authorized action.
 
 ## Build and verify locally
 

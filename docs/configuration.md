@@ -1,8 +1,6 @@
 # Configuration
 
-!!! warning "Scaffold"
-The keys below are documented in `config.inc.php.dist` with safe defaults.
-They are consumed by roadmap R03-R06; none is active yet.
+All keys below are active and documented in `config.inc.php.dist` with safe defaults.
 
 All plugin settings use the `roundcube_mcp_` prefix. Roundcube keeps ownership
 of IMAP/SMTP hosts, TLS, database DSN, address books and login/MFA settings.

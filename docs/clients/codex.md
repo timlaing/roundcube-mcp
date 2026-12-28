@@ -3,10 +3,11 @@
 [Codex](https://developers.openai.com/codex/mcp) is the primary acceptance
 client for this project.
 
-!!! warning "End-to-end client verification tracked in R14"
+!!! note "Client smoke test"
 The MCP endpoint and OAuth 2.0 authorization-code + S256 PKCE flow are
-implemented. A live Codex connection, consent and tool-call verification
-against a synthetic installation are still required before v1.0.
+implemented and verified with the automated flow test. A live Codex client
+connection against a synthetic HTTPS installation is the remaining client
+verification step.
 
 Connection shape:
 
