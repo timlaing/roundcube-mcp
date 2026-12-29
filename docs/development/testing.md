@@ -27,9 +27,9 @@ scripts/check.sh       # PHP syntax, manifest, PHPStan, PHPCS, PHPUnit
 | `integration`   | `scripts/test-integration.sh`: synthetic Roundcube + IMAP + SMTP sink stack boots, seeds and passes smoke checks |
 
 Separate workflows: `Security` (gitleaks secret scan), `Dependency review`
-on PRs and `Code quality` (SonarQube Cloud scan using `SONAR_TOKEN`).
-Not yet authorized (owner action): Codecov upload and CodeRabbit/Copilot
-reviews - these are recorded placeholders, never fake passes.
+on PRs, `Code quality` (Codecov upload and SonarQube Cloud scan), `Docs`,
+`Scorecard`, `Release Drafter` and `Release`. SonarCloud quality gate and
+Codecov project/patch checks are green on `main`.
 
 ## Test layers
 

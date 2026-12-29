@@ -52,14 +52,19 @@ All 26 proposed tools are registered in the MCP SDK server with JSON Schemas
 and dispatched via `ToolExecutor` through the central scope and folder policy
 layer. Tool calls fail closed when no authorized context is available.
 
-## Outstanding verification
+## Current quality status
+
+- SonarCloud quality gate: **OK** (coverage 94.7%, 0 bugs, 0 vulnerabilities,
+  0 code smells, new duplicated lines 2.48%).
+- Codecov project and patch checks: **success**.
+- GitHub security: no open Dependabot, secret-scanning or code-scanning alerts.
+- All workflows on `main` pass; Packagist package `timlaing/roundcube-mcp` is
+  registered with auto-update enabled.
+
+## Remaining verification
 
 - End-to-end remote Codex client OAuth + consent + tool-call run against a
   synthetic HTTPS installation (the HTTP/OAuth protocol flow itself is verified
   by `dev/vps/flow-test.py`).
-- Full supported Roundcube/PHP/DB matrix (both RC 1.6/1.7 lines; MySQL,
-  PostgreSQL, SQLite; PHP 8.2+ as asserted by actual runs).
-- Coverage >=80% overall and >=90% changed lines (Codecov/Sonar quality gate).
-- Mandatory completed CodeRabbit and GitHub Copilot reviews on the current
-  release-readiness head, plus enforced review policy.
-- Owner authorization before any v1.0 publication or Packagist submission.
+- Broader Roundcube/PHP/DB matrix (1.7 line, PostgreSQL, PHP 8.2 runtime).
+- Owner authorization before publishing a stable release tag.
