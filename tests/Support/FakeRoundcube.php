@@ -481,6 +481,14 @@ namespace {
         }
     }
 
+    class rcmail_utils // NOSONAR - test double
+    {
+        public static function db(): rcube_db
+        {
+            return new rcube_db();
+        }
+    }
+
     class rcmail // NOSONAR - test double
     {
         public static ?self $instance = null;
