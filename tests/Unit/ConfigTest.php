@@ -103,4 +103,39 @@ final class ConfigTest extends TestCase
             Config::fromArray(['roundcube_mcp_trusted_proxies' => '127.0.0.1'])->trustedProxies()
         );
     }
+
+    public function testBoundedAndListSettings(): void
+    {
+        $config = Config::fromArray([
+            'roundcube_mcp_allowed_scopes' => ['mail.read', 42, ''],
+            'roundcube_mcp_hidden_folders' => ['Private'],
+            'roundcube_mcp_default_folders' => ['INBOX'],
+            'roundcube_mcp_text_attachment_types' => ['text/plain'],
+            'roundcube_mcp_access_token_ttl' => 600,
+            'roundcube_mcp_refresh_token_ttl' => 86400,
+            'roundcube_mcp_authorization_code_ttl' => 60,
+            'roundcube_mcp_max_batch_messages' => 10,
+            'roundcube_mcp_max_body_bytes' => 32768,
+            'roundcube_mcp_max_attachment_bytes' => 1048576,
+            'roundcube_mcp_max_attachment_text_bytes' => 65536,
+            'roundcube_mcp_audit_retention_days' => 30,
+            'roundcube_mcp_page_size_max' => 50,
+            'roundcube_mcp_max_request_bytes' => 2048,
+            'roundcube_mcp_request_timeout_seconds' => 15,
+        ]);
+
+        self::assertSame(['mail.read'], $config->allowedScopes());
+        self::assertSame(['Private'], $config->hiddenFolders());
+        self::assertSame(['INBOX'], $config->defaultFolders());
+        self::assertSame(['text/plain'], $config->textAttachmentTypes());
+        self::assertSame(600, $config->accessTokenTtl());
+        self::assertSame(86400, $config->refreshTokenTtl());
+        self::assertSame(60, $config->authorizationCodeTtl());
+        self::assertSame(10, $config->maxBatchMessages());
+        self::assertSame(32768, $config->maxBodyBytes());
+        self::assertSame(1048576, $config->maxAttachmentBytes());
+        self::assertSame(65536, $config->maxAttachmentTextBytes());
+        self::assertSame(30, $config->auditRetentionDays());
+        self::assertSame('Drafts', $config->stringValue('drafts_folder', 'Drafts'));
+    }
 }

@@ -86,24 +86,16 @@ final class Repository
 
     public function validateClient(string $clientIdentifier, ?string $clientSecret, ?string $grantType): bool
     {
-        $client = $this->getClientEntity($clientIdentifier);
-        if ($client === null) {
-            return false;
-        }
+        $client = $grantType === '' ? null : $this->getClientEntity($clientIdentifier);
+        $valid = $client instanceof ClientEntityInterface;
 
         // Confidential clients must present a matching secret.
-        if ($client->isConfidential()) {
-            if ($clientSecret === null) {
-                return false;
-            }
-            // Secret stored hashed in DB; compare via stored hash column.
-            $stored = $this->clientSecretHash($clientIdentifier);
-            if ($stored === null || !password_verify($clientSecret, $stored)) {
-                return false;
-            }
+        if ($valid && $client->isConfidential()) {
+            $stored = $clientSecret === null ? null : $this->clientSecretHash($clientIdentifier);
+            $valid = $stored !== null && password_verify((string) $clientSecret, $stored);
         }
 
-        return true;
+        return $valid;
     }
 
     private function clientSecretHash(string $clientIdentifier): ?string
@@ -193,6 +185,7 @@ final class Repository
         ?string $userIdentifier = null,
         ?string $authCodeId = null
     ): array {
+        unset($client);
         if (
             $grantType === ''
             || ($userIdentifier !== null && $userIdentifier === '')
@@ -298,23 +291,12 @@ final class Repository
             $tokenId
         );
 
-        if (!$result) {
-            return null;
-        }
+        $row = $result ? $db->fetch_assoc($result) : null;
+        $client = is_array($row) ? $this->getClientEntity((string) $row['client_id']) : null;
+        $tokenId = is_array($row) ? (string) $row['token_id'] : '';
+        $userId = is_array($row) ? (string) ($row['user_id'] ?? '') : '';
 
-        $row = $db->fetch_assoc($result);
-        if (!is_array($row)) {
-            return null;
-        }
-
-        $client = $this->getClientEntity((string) $row['client_id']);
-        if ($client === null) {
-            return null;
-        }
-
-        $tokenId = (string) $row['token_id'];
-        $userId = (string) ($row['user_id'] ?? '');
-        if ($tokenId === '' || $userId === '') {
+        if (!is_array($row) || $client === null || $tokenId === '' || $userId === '') {
             return null;
         }
 
@@ -408,28 +390,16 @@ final class Repository
             $codeId
         );
 
-        if (!$result) {
-            return null;
-        }
+        $row = $result ? $db->fetch_assoc($result) : null;
+        $client = is_array($row) ? $this->getClientEntity((string) $row['client_id']) : null;
+        $codeId = is_array($row) ? (string) $row['code_id'] : '';
+        $userId = is_array($row) ? (string) ($row['user_id'] ?? '') : '';
+        $redirectUri = is_array($row) ? (string) $row['redirect_uri'] : '';
 
-        $row = $db->fetch_assoc($result);
-        if (!is_array($row)) {
-            return null;
-        }
-
-        if ((int) ($row['revoked'] ?? 1) === 1) {
-            return null;
-        }
-
-        $client = $this->getClientEntity((string) $row['client_id']);
-        if ($client === null) {
-            return null;
-        }
-
-        $codeId = (string) $row['code_id'];
-        $userId = (string) ($row['user_id'] ?? '');
-        $redirectUri = (string) $row['redirect_uri'];
-        if ($codeId === '' || $userId === '' || $redirectUri === '') {
+        if (
+            !is_array($row) || (int) ($row['revoked'] ?? 1) === 1
+            || $client === null || $codeId === '' || $userId === '' || $redirectUri === ''
+        ) {
             return null;
         }
 
