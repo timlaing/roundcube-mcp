@@ -47,18 +47,17 @@ final class NativeAttachmentBackend implements AttachmentBackend
 
     public function readPart(string $messageId, string $partId, int $maxBytes): ?array
     {
+        $result = null;
         $ref = $this->parseRef($messageId);
-        if ($ref === null || $partId === '' || ctype_digit($partId) === false) {
-            return null;
-        }
+        $header = $ref === null || $partId === '' || ctype_digit($partId) === false
+            ? null
+            : $this->storage()->get_message($ref['uid'], $ref['folder']);
 
-        $header = $this->storage()->get_message($ref['uid'], $ref['folder']);
-        if ($header === null || !isset($header->parts) || !is_array($header->parts)) {
-            return null;
-        }
-
-        foreach ($header->parts as $part) {
-            if (is_object($part) && (string) ($part->mime_id ?? '') === $partId) {
+        if (is_object($header) && isset($header->parts) && is_array($header->parts)) {
+            foreach ($header->parts as $part) {
+                if (!is_object($part) || (string) ($part->mime_id ?? '') !== $partId) {
+                    continue;
+                }
                 $content = $this->storage()->get_message_part(
                     $ref['uid'],
                     $partId,
@@ -69,17 +68,17 @@ final class NativeAttachmentBackend implements AttachmentBackend
                     $maxBytes,
                     false
                 );
-
-                return is_string($content)
-                    ? [
+                if (is_string($content)) {
+                    $result = [
                         'content' => mb_substr($content, 0, $maxBytes),
                         'mime_type' => strtolower((string) ($part->mimetype ?? '')),
-                    ]
-                    : null;
+                    ];
+                }
+                break;
             }
         }
 
-        return null;
+        return $result;
     }
 
     /**

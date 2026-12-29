@@ -91,22 +91,16 @@ final class NativeDraftBackend implements DraftBackend
     public function sendDraft(string $draftId): bool
     {
         $draft = $this->getDraft($draftId);
-        if ($draft === null) {
-            return false;
-        }
-
-        $to = trim((string) ($draft['to'] ?? ''));
-        if ($to === '' || !filter_var($to, FILTER_VALIDATE_EMAIL)) {
-            return false;
-        }
-
+        $to = $draft === null ? '' : trim((string) ($draft['to'] ?? ''));
         $rcmail = \rcmail::get_instance();
         $identity = $rcmail->user->get_identity() ?? null;
-        if (!is_object($identity) || !isset($identity->email) || !is_string($identity->email)) {
+        $from = is_object($identity) && isset($identity->email) && is_string($identity->email)
+            ? $identity->email
+            : '';
+
+        if ($draft === null || $from === '' || $to === '' || filter_var($to, FILTER_VALIDATE_EMAIL) === false) {
             return false;
         }
-
-        $from = $identity->email;
         $rcmail->smtp_init(true);
         $sent = $rcmail->smtp->send_mail(
             $from,

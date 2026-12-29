@@ -42,10 +42,15 @@ final class SettingsController
         $activity = $this->activity->recent($userId);
         $hasCredential = $this->credentials->hasCredential($userId);
 
+        $status = 'AI access is disabled by the administrator.';
+        if ($this->config->enabled()) {
+            $status = $this->config->readOnly()
+                ? 'AI access is enabled (read-only).'
+                : 'AI access is enabled.';
+        }
+
         $html = '<div class="roundcube-mcp-settings">';
-        $html .= '<p>' . ($this->config->enabled()
-            ? ($this->config->readOnly() ? 'AI access is enabled (read-only).' : 'AI access is enabled.')
-            : 'AI access is disabled by the administrator.') . '</p>';
+        $html .= '<p>' . $status . '</p>';
         $html .= '<p>' . ($hasCredential
             ? 'Backend credential is enrolled.'
             : 'No backend credential enrolled.') . '</p>';
@@ -109,40 +114,43 @@ final class SettingsController
             return false;
         }
 
+        $handled = false;
+
         switch ($action) {
             case 'revoke':
                 $clientId = $post['client_id'] ?? null;
-                if (!is_string($clientId) || $clientId === '') {
-                    return false;
+                if (is_string($clientId) && $clientId !== '') {
+                    $this->repository->revokeAccess($userId, $clientId);
+                    $this->activity->record($userId, 'revoke', 'ok', $clientId);
+                    $handled = true;
                 }
-                $this->repository->revokeAccess($userId, $clientId);
-                $this->activity->record($userId, 'revoke', 'ok', $clientId);
-
-                return true;
+                break;
 
             case 'revoke_all':
                 $this->repository->revokeAccess($userId);
                 $this->activity->record($userId, 'revoke', 'ok');
-
-                return true;
+                $handled = true;
+                break;
 
             case 'enroll':
                 $backendUser = $post['backend_user'] ?? null;
                 $secret = $post['backend_secret'] ?? null;
                 if (
-                    !is_string($backendUser) || !is_string($secret)
-                    || $backendUser === '' || $secret === ''
+                    is_string($backendUser) && is_string($secret)
+                    && $backendUser !== '' && $secret !== ''
                 ) {
-                    return false;
+                    $this->credentials->store($userId, $backendUser, $secret);
+                    $this->activity->record($userId, 'credential', 'ok');
+                    $handled = true;
                 }
-                $this->credentials->store($userId, $backendUser, $secret);
-                $this->activity->record($userId, 'credential', 'ok');
-
-                return true;
+                break;
 
             default:
-                return false;
+                $handled = false;
+                break;
         }
+
+        return $handled;
     }
 
     /**

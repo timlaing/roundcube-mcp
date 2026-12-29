@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace RoundcubeMcp\Auth;
 
-use RuntimeException;
+use RoundcubeMcp\Exception\ReauthorizationException;
 
 /**
  * Establishes an explicitly authorized backend connection for an MCP request.
@@ -15,6 +15,8 @@ use RuntimeException;
  */
 final class BackendSession
 {
+    private const REAUTH_MESSAGE = 'Backend reauthorization required.';
+
     public function __construct(
         private readonly Credentials $credentials,
     ) {
@@ -23,21 +25,21 @@ final class BackendSession
     /**
      * Authenticate the native Roundcube storage/SMTP context for a user.
      *
-     * @throws RuntimeException with a sanitized reauthorization message.
+     * @throws ReauthorizationException with a sanitized reauthorization message.
      */
     public function authenticate(\rcmail $rcmail, string $userId): void
     {
         if ($userId === '') {
-            throw new RuntimeException('Backend reauthorization required.');
+            throw new ReauthorizationException(self::REAUTH_MESSAGE);
         }
 
         $record = $this->credentials->retrieve($userId);
         if ($record === null || $record['backend_user'] === '' || $record['secret'] === '') {
-            throw new RuntimeException('Backend reauthorization required.');
+            throw new ReauthorizationException(self::REAUTH_MESSAGE);
         }
 
         if ($rcmail->login($record['backend_user'], $record['secret'], '') !== true) {
-            throw new RuntimeException('Backend reauthorization required.');
+            throw new ReauthorizationException(self::REAUTH_MESSAGE);
         }
     }
 }

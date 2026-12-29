@@ -115,16 +115,13 @@ final class NativeMailBackend implements MailBackend
     public function getThread(string $messageId, int $limit): array
     {
         $message = $this->getMessage($messageId);
-        if ($message === null) {
+        $ref = $this->parseRef($messageId);
+
+        if ($message === null || $ref === null) {
             return [];
         }
 
         // Best-effort single-folder thread by Subject; no global indexing.
-        $ref = $this->parseRef($messageId);
-        if ($ref === null) {
-            return [];
-        }
-
         $subject = (string) ($message['subject'] ?? '');
         if ($subject === '') {
             return [$message];

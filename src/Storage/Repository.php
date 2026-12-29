@@ -9,6 +9,7 @@ use RoundcubeMcp\Auth\Entities\AuthCode as AuthCodeEntity;
 use RoundcubeMcp\Auth\Entities\Client as ClientEntity;
 use RoundcubeMcp\Auth\Entities\RefreshToken as RefreshTokenEntity;
 use RoundcubeMcp\Auth\Entities\Scope as ScopeEntity;
+use RoundcubeMcp\Auth\GrantPolicy;
 use RoundcubeMcp\Auth\Entities\User as UserEntity;
 use DateTimeImmutable;
 use League\OAuth2\Server\Entities\AccessTokenEntityInterface;
@@ -28,6 +29,12 @@ use RuntimeException;
  */
 final class Repository
 {
+    private const INSERT = 'INSERT INTO ';
+    private const UPDATE = 'UPDATE ';
+    private const TIMESTAMP_FORMAT = 'Y-m-d H:i:s';
+    private const WHERE_TOKEN = ' WHERE token_id = ?';
+    private const SELECT_REVOKED = 'SELECT revoked FROM ';
+
     /** @var callable(): \rcube_db */
     private $dbProvider;
 
@@ -63,11 +70,7 @@ final class Repository
             $clientIdentifier
         );
 
-        if (!$result) {
-            return null;
-        }
-
-        $row = $db->fetch_assoc($result);
+        $row = $result ? $db->fetch_assoc($result) : null;
         if (!is_array($row) || !isset($row['client_id']) || !is_string($row['client_id']) || $row['client_id'] === '') {
             return null;
         }
@@ -138,7 +141,7 @@ final class Repository
 
         if ($existing === null) {
             $db->query(
-                'INSERT INTO '
+                self::INSERT
                 . $db->table_name('roundcube_mcp_clients') .
                 ' (client_id, client_secret, redirect_uri, name, is_confidential) VALUES (?, ?, ?, ?, ?)',
                 $clientId,
@@ -149,7 +152,7 @@ final class Repository
             );
         } else {
             $db->query(
-                'UPDATE '
+                self::UPDATE
                 . $db->table_name('roundcube_mcp_clients') .
                 ' SET client_secret = ?, redirect_uri = ?, name = ?, is_confidential = ? WHERE client_id = ?',
                 $secretHash,
@@ -190,7 +193,20 @@ final class Repository
         ?string $userIdentifier = null,
         ?string $authCodeId = null
     ): array {
-        return array_values($scopes);
+        if (
+            $grantType === ''
+            || ($userIdentifier !== null && $userIdentifier === '')
+            || ($authCodeId !== null && $authCodeId === '')
+        ) {
+            return [];
+        }
+
+        $known = GrantPolicy::knownScopes();
+
+        return array_values(array_filter(
+            $scopes,
+            static fn (ScopeEntityInterface $scope): bool => in_array($scope->getIdentifier(), $known, true)
+        ));
     }
 
     // ---- users ----
@@ -202,6 +218,7 @@ final class Repository
         ClientEntityInterface $client
     ): null {
         // Password grant is not supported; native Roundcube login is used.
+        unset($username, $password, $grantType, $client);
         return null;
     }
 
@@ -238,14 +255,14 @@ final class Repository
             )
         );
         $db->query(
-            'INSERT INTO '
+            self::INSERT
             . $db->table_name('roundcube_mcp_access_tokens') .
             ' (token_id, client_id, user_id, scopes, expires_at, revoked) VALUES (?, ?, ?, ?, ?, 0)',
             $accessToken->getIdentifier(),
             $accessToken->getClient()->getIdentifier(),
             $accessToken->getUserIdentifier(),
             $scopes,
-            $accessToken->getExpiryDateTime()->format('Y-m-d H:i:s')
+            $accessToken->getExpiryDateTime()->format(self::TIMESTAMP_FORMAT)
         );
     }
 
@@ -253,7 +270,7 @@ final class Repository
     {
         $db = $this->db();
         $db->query(
-            'UPDATE ' . $db->table_name('roundcube_mcp_access_tokens') . ' SET revoked = 1 WHERE token_id = ?',
+            self::UPDATE . $db->table_name('roundcube_mcp_access_tokens') . ' SET revoked = 1 WHERE token_id = ?',
             $tokenId
         );
     }
@@ -262,20 +279,13 @@ final class Repository
     {
         $db = $this->db();
         $result = $db->query(
-            'SELECT revoked FROM ' . $db->table_name('roundcube_mcp_access_tokens') . ' WHERE token_id = ?',
+            self::SELECT_REVOKED . $db->table_name('roundcube_mcp_access_tokens') . self::WHERE_TOKEN,
             $tokenId
         );
 
-        if (!$result) {
-            return true;
-        }
+        $row = $result ? $db->fetch_assoc($result) : null;
 
-        $row = $db->fetch_assoc($result);
-        if (!is_array($row)) {
-            return true;
-        }
-
-        return (int) ($row['revoked'] ?? 1) === 1;
+        return !is_array($row) || (int) ($row['revoked'] ?? 1) === 1;
     }
 
     public function getAccessTokenEntity(string $tokenId): ?AccessTokenEntityInterface
@@ -284,7 +294,7 @@ final class Repository
         $result = $db->query(
             'SELECT token_id, client_id, user_id, scopes, expires_at, revoked FROM '
             . $db->table_name('roundcube_mcp_access_tokens') .
-            ' WHERE token_id = ?',
+            self::WHERE_TOKEN,
             $tokenId
         );
 
@@ -343,7 +353,7 @@ final class Repository
             )
         );
         $db->query(
-            'INSERT INTO '
+            self::INSERT
             . $db->table_name('roundcube_mcp_auth_codes') .
             ' (code_id, client_id, user_id, redirect_uri, scopes, expires_at, '
             . 'code_challenge, code_challenge_method, revoked) '
@@ -353,7 +363,7 @@ final class Repository
             $authCode->getUserIdentifier(),
             $authCode->getRedirectUri(),
             $scopes,
-            $authCode->getExpiryDateTime()->format('Y-m-d H:i:s'),
+            $authCode->getExpiryDateTime()->format(self::TIMESTAMP_FORMAT),
             null,
             null
         );
@@ -363,7 +373,7 @@ final class Repository
     {
         $db = $this->db();
         $db->query(
-            'UPDATE ' . $db->table_name('roundcube_mcp_auth_codes') . ' SET revoked = 1 WHERE code_id = ?',
+            self::UPDATE . $db->table_name('roundcube_mcp_auth_codes') . ' SET revoked = 1 WHERE code_id = ?',
             $codeId
         );
     }
@@ -372,7 +382,7 @@ final class Repository
     {
         $db = $this->db();
         $result = $db->query(
-            'SELECT revoked FROM ' . $db->table_name('roundcube_mcp_auth_codes') . ' WHERE code_id = ?',
+            self::SELECT_REVOKED . $db->table_name('roundcube_mcp_auth_codes') . ' WHERE code_id = ?',
             $codeId
         );
 
@@ -452,14 +462,14 @@ final class Repository
     {
         $db = $this->db();
         $db->query(
-            'INSERT INTO '
+            self::INSERT
             . $db->table_name('roundcube_mcp_refresh_tokens') .
             ' (token_id, access_token_id, client_id, user_id, expires_at, revoked) VALUES (?, ?, ?, ?, ?, 0)',
             $refreshToken->getIdentifier(),
             $refreshToken->getAccessToken()->getIdentifier(),
             $refreshToken->getAccessToken()->getClient()->getIdentifier(),
             $refreshToken->getAccessToken()->getUserIdentifier(),
-            $refreshToken->getExpiryDateTime()->format('Y-m-d H:i:s')
+            $refreshToken->getExpiryDateTime()->format(self::TIMESTAMP_FORMAT)
         );
     }
 
@@ -467,7 +477,7 @@ final class Repository
     {
         $db = $this->db();
         $db->query(
-            'UPDATE ' . $db->table_name('roundcube_mcp_refresh_tokens') . ' SET revoked = 1 WHERE token_id = ?',
+            self::UPDATE . $db->table_name('roundcube_mcp_refresh_tokens') . ' SET revoked = 1 WHERE token_id = ?',
             $tokenId
         );
     }
@@ -476,7 +486,7 @@ final class Repository
     {
         $db = $this->db();
         $result = $db->query(
-            'SELECT revoked FROM ' . $db->table_name('roundcube_mcp_refresh_tokens') . ' WHERE token_id = ?',
+            self::SELECT_REVOKED . $db->table_name('roundcube_mcp_refresh_tokens') . self::WHERE_TOKEN,
             $tokenId
         );
 
@@ -514,7 +524,7 @@ final class Repository
 
         if (is_array($row)) {
             $db->query(
-                'UPDATE '
+                self::UPDATE
                 . $db->table_name('roundcube_mcp_grants') .
                 ' SET scopes = ?, allowed_folders = ?, hidden_folders = ?, '
                 . 'enabled = 1 WHERE user_id = ? AND client_id = ?',
@@ -526,7 +536,7 @@ final class Repository
             );
         } else {
             $db->query(
-                'INSERT INTO '
+                self::INSERT
                 . $db->table_name('roundcube_mcp_grants') .
                 ' (user_id, client_id, scopes, allowed_folders, hidden_folders, '
                 . 'enabled, created_at) VALUES (?, ?, ?, ?, ?, 1, ?)',
@@ -535,7 +545,7 @@ final class Repository
                 implode(' ', $scopes),
                 $allowedFolders,
                 $hiddenFolders,
-                date('Y-m-d H:i:s')
+                date(self::TIMESTAMP_FORMAT)
             );
         }
     }
@@ -594,7 +604,7 @@ final class Repository
             $userId,
             $action,
             $outcome,
-            date('Y-m-d H:i:s', $sinceTimestamp)
+            date(self::TIMESTAMP_FORMAT, $sinceTimestamp)
         );
 
         if (!$result) {
@@ -620,12 +630,12 @@ final class Repository
 
         if ($clientId === null) {
             $db->query(
-                'UPDATE ' . $db->table_name('roundcube_mcp_access_tokens')
+                self::UPDATE . $db->table_name('roundcube_mcp_access_tokens')
                 . ' SET revoked = 1 WHERE user_id = ?',
                 $userId
             );
             $db->query(
-                'UPDATE ' . $db->table_name('roundcube_mcp_refresh_tokens')
+                self::UPDATE . $db->table_name('roundcube_mcp_refresh_tokens')
                 . ' SET revoked = 1 WHERE user_id = ?',
                 $userId
             );
@@ -635,13 +645,13 @@ final class Repository
             );
         } else {
             $db->query(
-                'UPDATE ' . $db->table_name('roundcube_mcp_access_tokens')
+                self::UPDATE . $db->table_name('roundcube_mcp_access_tokens')
                 . ' SET revoked = 1 WHERE user_id = ? AND client_id = ?',
                 $userId,
                 $clientId
             );
             $db->query(
-                'UPDATE ' . $db->table_name('roundcube_mcp_refresh_tokens')
+                self::UPDATE . $db->table_name('roundcube_mcp_refresh_tokens')
                 . ' SET revoked = 1 WHERE user_id = ? AND client_id = ?',
                 $userId,
                 $clientId

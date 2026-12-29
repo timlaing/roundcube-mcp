@@ -9,7 +9,7 @@ use Nyholm\Psr7\Factory\Psr17Factory;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use RoundcubeMcp\Config;
-use RuntimeException;
+use RoundcubeMcp\Exception\PluginException;
 
 /**
  * MCP server request boundary (roadmap R04; tool dispatch R07-R11).
@@ -77,7 +77,7 @@ final class Server
     {
         return function (\Mcp\Server\RequestContext $requestContext) use ($name): array {
             if ($this->executor === null || $this->context === null) {
-                throw new RuntimeException("Tool backend is not configured (roadmap R07): {$name}");
+                throw new PluginException("Tool backend is not configured (roadmap R07): {$name}");
             }
 
             $rpcRequest = $requestContext->getRequest();

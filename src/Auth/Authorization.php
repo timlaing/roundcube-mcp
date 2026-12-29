@@ -16,7 +16,7 @@ use RoundcubeMcp\Auth\Repositories\ScopeRepository;
 use RoundcubeMcp\Auth\Repositories\UserRepository;
 use RoundcubeMcp\Config;
 use RoundcubeMcp\Storage\Repository;
-use RuntimeException;
+use RoundcubeMcp\Exception\PluginException;
 
 /**
  * Wires the maintained OAuth 2.0 authorization server (League) and the
@@ -37,7 +37,6 @@ final class Authorization
         $accessTokenRepository = new AccessTokenRepository($this->repository);
         $authCodeRepository = new AuthCodeRepository($this->repository);
         $refreshTokenRepository = new RefreshTokenRepository($this->repository);
-        $userRepository = new UserRepository($this->repository);
 
         $privateKey = $this->privateKey();
 
@@ -80,7 +79,7 @@ final class Authorization
             return new CryptKey($file);
         }
 
-        throw new RuntimeException('OAuth private key is not configured (roundcube_mcp_oauth_key_dir).');
+        throw new PluginException('OAuth private key is not configured (roundcube_mcp_oauth_key_dir).');
     }
 
     private function publicKey(): CryptKey
@@ -98,7 +97,7 @@ final class Authorization
             return new CryptKey($private, null, false);
         }
 
-        throw new RuntimeException('OAuth public key is not configured (roundcube_mcp_oauth_key_dir).');
+        throw new PluginException('OAuth public key is not configured (roundcube_mcp_oauth_key_dir).');
     }
 
     private function encryptionKey(): \Defuse\Crypto\Key
@@ -117,7 +116,7 @@ final class Authorization
             return \Defuse\Crypto\Key::loadFromAsciiSafeString($env);
         }
 
-        throw new RuntimeException(
+        throw new PluginException(
             'OAuth encryption key is not configured '
             . '(roundcube_mcp_oauth_key_dir/encryption.key or ROUNDCUBE_MCP_OAUTH_ENC_KEY).'
         );
