@@ -20,10 +20,15 @@ STAGE="$DIST/stage/roundcube_mcp"
 rm -rf "$DIST"
 mkdir -p "$STAGE"
 
-cp roundcube_mcp.php mcp.php composer.json composer.lock \
+mkdir -p "$STAGE/scripts"
+cp roundcube_mcp.php mcp.php .htaccess composer.json composer.lock \
   README.md LICENSE CHANGELOG.md THIRD_PARTY_NOTICES.md config.inc.php.dist \
   "$STAGE/"
+cp scripts/generate-keys.php scripts/register-oauth-client.php "$STAGE/scripts/"
 cp -R src SQL localization skins "$STAGE/"
+
+# Strip macOS metadata from copied trees.
+find "$STAGE" -name '.DS_Store' -delete
 
 echo "== installing production dependencies =="
 "${COMPOSER_CMD[@]}" install --working-dir="$STAGE" --no-dev --no-interaction \
