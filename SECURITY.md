@@ -16,13 +16,10 @@ public disclosure, coordinated with the maintainer.
 
 ## Supported versions
 
-| Version           | Supported |
-| ----------------- | --------- |
-| None released yet | -         |
-
-A support table is added at the first preview release and updated per
-release. The pre-release scaffold has no security guarantees beyond its
-published source.
+| Version                         | Supported                               |
+| ------------------------------- | --------------------------------------- |
+| Latest published CalVer release | Yes                                     |
+| Earlier releases                | Security fixes at maintainer discretion |
 
 ## Security model (summary)
 
@@ -32,9 +29,4 @@ published source.
 - Credentials encrypted with a key stored outside the database and web root.
 - No storage of message bodies beyond what is needed to serve a request.
 
-See [docs/security.md](docs/security.md) and [docs/privacy.md](docs/privacy.md)
-(being written; scaffold placeholders).
-
-## Never test with real credentials
-
-Use the synthetic fixture environment only (roadmap R02).
+See [docs/security.md](docs/security.md) and [docs/privacy.md](docs/privacy.md).

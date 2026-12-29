@@ -1,5 +1,5 @@
-# Path-based PR labels (actions/labeler v5 format). The workflow is enabled in
-# R01 only if genuinely useful; this file is inert metadata until then.
+# Path-based PR labels (actions/labeler v5 format).
+
 "area:core":
   - changed-files:
       - any-glob-to-any-file:

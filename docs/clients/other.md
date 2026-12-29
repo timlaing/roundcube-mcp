@@ -1,11 +1,7 @@
 # Other clients
 
 Any standard MCP client supporting remote Streamable HTTP and OAuth should
-work without client-specific server code. Claude is the planned second smoke
-test if a compatible version is available.
-
-Verified client versions and limitations are recorded here as client smoke
-tests complete.
+work without client-specific server code.
 
 Notes:
 

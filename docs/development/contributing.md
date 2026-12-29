@@ -11,5 +11,4 @@ Summary:
 - Keep scope to the issue, prefer native APIs and existing dependencies.
 - Tests and docs belong to the same PR as the code.
 - Never use real mail, credentials or a production Roundcube.
-- Every PR needs independent review on the current head; CodeRabbit/Copilot
-  are optional before v1.0 and mandatory from the v1.0 release gate.
+- Every PR needs independent review on the current head and a passing CI gate.

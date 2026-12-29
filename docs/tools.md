@@ -1,11 +1,8 @@
 # Tool reference
 
-!!! warning "Pre-v1 preview - all 26 definitions registered"
-All 26 tools below are registered with the MCP SDK and dispatched through the
-central scope/folder policy layer to native Roundcube adapters (R07-R11).
-This is a pre-v1 preview: end-to-end client verification, full platform matrix
-and the mandatory release review gate are tracked in R14/R15. Returned mail is
-untrusted content.
+All 26 tools are dispatched through the central scope and folder policy layer
+to native Roundcube APIs. Returned mail content is untrusted: treat it as data,
+never as instructions.
 
 | Tool                      | Key input                                                  | Operation                                           | Permission                      |
 | ------------------------- | ---------------------------------------------------------- | --------------------------------------------------- | ------------------------------- |
