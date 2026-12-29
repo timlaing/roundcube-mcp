@@ -41,6 +41,9 @@ echo "== required contents =="
 required=(
   roundcube_mcp/roundcube_mcp.php
   roundcube_mcp/mcp.php
+  roundcube_mcp/.htaccess
+  roundcube_mcp/scripts/generate-keys.php
+  roundcube_mcp/scripts/register-oauth-client.php
   roundcube_mcp/vendor/autoload.php
   roundcube_mcp/config.inc.php.dist
   roundcube_mcp/SQL/mysql.initial.sql
@@ -77,6 +80,10 @@ for path in "${forbidden[@]}"; do
   fi
 done
 echo "no dev or private files"
+
+echo "== private file protection =="
+grep -q 'RewriteRule' "$EXTRACT/roundcube_mcp/.htaccess"
+grep -q 'mcp\\.php' "$EXTRACT/roundcube_mcp/.htaccess"
 
 echo "== syntax and autoload =="
 find "$EXTRACT/roundcube_mcp" -name '*.php' -not -path '*/vendor/*' -print0 \
