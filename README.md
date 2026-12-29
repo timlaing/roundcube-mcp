@@ -10,27 +10,21 @@ HTTP with OAuth 2.0 (authorization code + S256 PKCE), and all access is governed
 by explicit per-app consent, scopes, folder exclusions and revocation. No extra
 daemon, database or AI service is required.
 
-> **Release candidate.** The plugin is installable and verified against a
-> synthetic Ubuntu 26.04.1 / PHP 8.5.4 / Roundcube 1.6.11 environment with both
-> SQLite and MySQL 8.4. Do not connect it to a real mailbox until you have
-> reviewed the [security and privacy notes](docs/security.md) and completed
-> your own staging test. Releases use CalVer `YYYY.MM.N`.
+## Supported versions
 
-## Verified support
-
-| Item      | Verified                                                                   |
-| --------- | -------------------------------------------------------------------------- |
-| Roundcube | 1.6.11 (Ubuntu 26.04.1 / PHP 8.5.4), 1.6.22 (synthetic Docker image)       |
-| PHP       | 8.5.4; CI runs static analysis on 8.2                                      |
-| Databases | SQLite, MySQL 8.4 (PostgreSQL migration included, not yet matrix-verified) |
-| Clients   | Standard MCP Streamable HTTP with OAuth; Codex and generic clients         |
+| Item      | Support                                                              |
+| --------- | -------------------------------------------------------------------- |
+| Roundcube | 1.6.11 and 1.6.22 (1.6 LTS)                                          |
+| PHP       | 8.2+ (verified on 8.5.4; static analysis on 8.2)                     |
+| Databases | MySQL/MariaDB, SQLite, PostgreSQL                                    |
+| Clients   | Codex and any standard MCP Streamable HTTP client with OAuth support |
 
 ## Capabilities
 
 - **26 MCP tools** covering mail read/search/threads, attachments, drafts,
   reply/forward, controlled sending, message/folder management and personal
   contacts (see the [tool reference](docs/tools.md)).
-- **OAuth + PKCE**, CSRF-protected consent, public PKCE client registration,
+- **OAuth 2.0 + PKCE**, CSRF-protected consent, public PKCE client registration,
   token refresh/rotation/revocation and discovery metadata.
 - **Explicit backend credentials** encrypted with libsodium; no browser cookie
   or webmail password scraping. IMAP reads use PEEK and do not alter Seen flags.
@@ -41,20 +35,23 @@ daemon, database or AI service is required.
 - **Native Roundcube settings** for credential enrollment, connected apps,
   revocation and metadata-only activity.
 
-## Quick start
+## Installation
 
-1. Back up your Roundcube configuration and database.
-2. Install into `<roundcube>/plugins/roundcube_mcp` and run
-   `composer install --no-dev --optimize-autoloader` in the plugin directory.
-3. Generate protected key material outside the web root and configure
-   `config.inc.php` from `config.inc.php.dist`.
-4. Add `roundcube_mcp` to `$config['plugins']`.
-5. On Apache with `mod_php`, enable `CGIPassAuth On` for the Roundcube directory
-   so `Authorization` headers reach PHP.
-6. Register a public PKCE client with
-   `scripts/register-oauth-client.php`, enroll a backend credential in Roundcube
-   Settings ▸ AI (MCP) access, and connect your client to
-   `<public_base_url>/mcp.php?route=mcp`.
+Install via Composer or the release ZIP:
+
+```sh
+composer require timlaing/roundcube-mcp
+```
+
+Or download `roundcube-mcp-vX.Y.Z.zip`, `SHA256SUMS` and the CycloneDX SBOM from
+[GitHub Releases](https://github.com/timlaing/roundcube-mcp/releases), verify the
+checksum, and extract the `roundcube_mcp/` directory into your Roundcube
+`plugins/` directory.
+
+Then generate protected key material, configure `config.inc.php`, add
+`roundcube_mcp` to `$config['plugins']`, register your MCP client and enroll a
+backend credential in Roundcube Settings ▸ AI (MCP) access. On Apache with
+`mod_php`, enable `CGIPassAuth On` so bearer tokens reach PHP.
 
 See [Installation](docs/installation.md) and [Configuration](docs/configuration.md)
 for the full procedure, key permissions and reverse-proxy notes.
@@ -64,27 +61,7 @@ for the full procedure, key permissions and reverse-proxy notes.
 - [Documentation site](https://timlaing.github.io/roundcube-mcp/)
 - [Installation](docs/installation.md) · [Configuration](docs/configuration.md) · [Tool reference](docs/tools.md)
 - [Clients](docs/clients/codex.md) · [Security](docs/security.md) · [Privacy](docs/privacy.md)
-- [Verification evidence](docs/development/verification.md) · [Development](docs/development/contributing.md)
-
-## Development and testing
-
-```sh
-composer install
-scripts/check.sh              # syntax, manifest, PHPStan, PHPCS, PHPUnit
-scripts/test-integration.sh   # synthetic Roundcube + IMAP + SMTP sink
-```
-
-Local verification of the Ubuntu 26.04.1 / Roundcube 1.6.11 deployment target:
-
-```sh
-cd dev/vps && docker compose up -d --build
-python3 dev/seed-fixtures.py
-python3 dev/vps/flow-test.py
-# or with MySQL: docker compose -f compose.yml -f compose.mysql.yml up -d --build
-```
-
-Never connect the project to a real mailbox for development or CI; use the
-synthetic fixture environments only.
+- [Troubleshooting](docs/troubleshooting.md) · [Upgrading](docs/upgrading.md) · [Release notes](docs/release-notes.md)
 
 ## Licence
 

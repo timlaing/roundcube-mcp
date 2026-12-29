@@ -24,7 +24,7 @@
 Do not open a public issue for a vulnerability - use GitHub Security
 Advisories. See the repository `SECURITY.md`.
 
-## Development rules
+## TLS
 
-Never test with real credentials or a real mailbox; use the synthetic
-environment. No TLS verification bypass anywhere.
+No TLS verification bypass is provided. For an internal CA, configure your
+system trust store rather than disabling certificate validation.

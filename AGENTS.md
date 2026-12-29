@@ -4,9 +4,8 @@ Read this before working in this repository.
 
 ## Sources of truth
 
-- The implementation plan: [docs/development/implementation-plan.md](docs/development/implementation-plan.md)
-  (also maintained as a local working copy in `.opencode/plans/`).
-- Current `main` and the passing CI gate.
+- The public documentation in [docs/](docs/) and [README.md](README.md).
+- Current `main`, GitHub issues and the passing CI gate.
 
 ## Rules
 

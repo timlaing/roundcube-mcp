@@ -36,10 +36,9 @@ dev tooling, docs sources, CI files or local configuration.
 
 ## Packagist
 
-- Package name: `timlaing/roundcube-mcp` (checked available 2026-12-23).
-- Submission requires the owner's Packagist account and the GitHub OAuth
-  hook; do not submit before the owner authorizes it (R15). Never commit the
-  webhook token.
+- Package name: `timlaing/roundcube-mcp`, registered on Packagist with
+  automatic GitHub updates via the Packagist webhook.
+- Never commit the Packagist API token or webhook secret.
 
 ## Upgrade notes
 

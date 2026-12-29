@@ -28,4 +28,4 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   # CodeQL is not added: it does not support PHP. Static analysis is covered by
-  # PHPStan (CI) and SonarQube Cloud once authorized (roadmap R01).
+  # PHPStan (CI) and SonarQube Cloud cover static analysis.

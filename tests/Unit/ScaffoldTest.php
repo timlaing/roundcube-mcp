@@ -49,9 +49,8 @@ final class ScaffoldTest extends TestCase
             'docs/clients/codex.md', 'docs/clients/opencode.md', 'docs/clients/other.md',
             'docs/tools.md', 'docs/security.md', 'docs/privacy.md',
             'docs/troubleshooting.md', 'docs/upgrading.md', 'docs/release-notes.md',
-            'docs/development/architecture.md',
             'docs/development/contributing.md', 'docs/development/testing.md',
-            'docs/development/releasing.md', 'docs/development/implementation-plan.md',
+            'docs/development/releasing.md',
         ];
 
         return array_map(static fn (string $path): array => [$path], $paths);
