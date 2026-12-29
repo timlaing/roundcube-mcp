@@ -46,3 +46,15 @@
           - "scripts/package.sh"
           - "scripts/release-verify.sh"
           - ".github/workflows/release.yml"
+
+"feature":
+  - head-branch: ["^feat", "^feature"]
+
+"fix":
+  - head-branch: ["^fix", "^bugfix"]
+
+"breaking":
+  - head-branch: ["^breaking"]
+
+"internal":
+  - head-branch: ["^chore", "^ci", "^docs", "^test"]
