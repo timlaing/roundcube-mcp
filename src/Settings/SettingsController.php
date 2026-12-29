@@ -144,6 +144,10 @@ final class SettingsController
                     $handled = true;
                 }
                 break;
+
+            default:
+                $handled = false;
+                break;
         }
 
         return $handled;
