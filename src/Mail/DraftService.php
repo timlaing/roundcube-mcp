@@ -108,25 +108,19 @@ final class DraftService
      */
     public function sendDraft(string $draftId, array $scopes, callable $rateLimiter): bool
     {
-        if (
-            $draftId === ''
-            || $this->config->readOnly()
-            || !$this->config->allowSend()
-            || !$this->policy->scopesGranted($scopes, ['mail.write', 'mail.send'])
-        ) {
+        $allowed = $draftId !== ''
+            && !$this->config->readOnly()
+            && $this->config->allowSend()
+            && $this->policy->scopesGranted($scopes, ['mail.write', 'mail.send']);
+
+        if (!$allowed) {
             return false;
         }
 
         $draft = $this->backend->getDraft($draftId);
-        if ($draft === null) {
-            return false;
-        }
+        $withinLimit = $draft !== null && $rateLimiter($this->config->sendLimitPerHour());
 
-        if (!$rateLimiter($this->config->sendLimitPerHour())) {
-            return false;
-        }
-
-        return $this->backend->sendDraft($draftId);
+        return $withinLimit && $this->backend->sendDraft($draftId);
     }
 
     /**

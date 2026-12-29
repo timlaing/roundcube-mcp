@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace RoundcubeMcp\Contacts;
 
-use RuntimeException;
+use RoundcubeMcp\Exception\PluginException;
 
 /**
  * Native Roundcube personal address book adapter (roadmap R11).
@@ -76,7 +76,7 @@ final class NativeContactBackend implements ContactBackend
     {
         $book = \rcmail::get_instance()->get_address_book(0, true);
         if ($book === null) {
-            throw new RuntimeException('Personal address book is unavailable (roadmap R11).');
+            throw new PluginException('Personal address book is unavailable (roadmap R11).');
         }
 
         return $book;

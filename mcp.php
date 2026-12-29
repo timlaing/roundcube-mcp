@@ -9,6 +9,8 @@ use RoundcubeMcp\Config;
 use RoundcubeMcp\Mcp\Server as McpServer;
 use RoundcubeMcp\Storage\Repository;
 
+const JSON_CONTENT_TYPE = 'application/json';
+
 define('INSTALL_PATH', dirname(__DIR__, 2) . '/');
 require_once INSTALL_PATH . 'program/include/iniset.php';
 
@@ -157,7 +159,7 @@ try {
             $esc = static fn (string $s): string => htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
             $keyFile = $config->oauthKeyDir() . '/encryption.key';
             if ($config->oauthKeyDir() === '' || !is_file($keyFile) || !is_readable($keyFile)) {
-                $respond(new Response(503, ['Content-Type' => 'application/json'], json_encode(['error' => 'not_configured'])));
+                $respond(new Response(503, ['Content-Type' => JSON_CONTENT_TYPE], json_encode(['error' => 'not_configured'])));
             }
             $csrfSecret = trim((string) file_get_contents($keyFile));
             $state = $_GET['state'] ?? ($_POST['state'] ?? '');
@@ -193,7 +195,7 @@ try {
             if (!is_array($post) || !isset($post['_token']) || !is_string($post['_token'])
                 || !hash_equals($csrf, $post['_token'])
             ) {
-                $respond(new Response(403, ['Content-Type' => 'application/json'], json_encode(['error' => 'invalid_csrf'])));
+                $respond(new Response(403, ['Content-Type' => JSON_CONTENT_TYPE], json_encode(['error' => 'invalid_csrf'])));
             }
 
             $requested = isset($post['scopes']) && is_array($post['scopes']) ? $post['scopes'] : [];
@@ -223,7 +225,7 @@ try {
             ));
 
             if ($approvedIds === [] || !$controller->approveConsent($userId, $clientId, $approvedIds, $policy)) {
-                $respond(new Response(400, ['Content-Type' => 'application/json'], json_encode(['error' => 'no_scopes_approved'])));
+                $respond(new Response(400, ['Content-Type' => JSON_CONTENT_TYPE], json_encode(['error' => 'no_scopes_approved'])));
             }
 
             $repository->createGrant($userId, $clientId, $approvedIds, implode(' ', $allowedFolders), implode(' ', $hiddenFolders));
@@ -261,7 +263,7 @@ try {
                 $repository->revokeAccessToken($token);
                 $repository->revokeRefreshToken($token);
             }
-            $respond(new Response(200, ['Content-Type' => 'application/json'], json_encode(['revoked' => true])));
+            $respond(new Response(200, ['Content-Type' => JSON_CONTENT_TYPE], json_encode(['revoked' => true])));
             break;
 
         case '.well-known/oauth-authorization-server':
@@ -280,7 +282,7 @@ try {
                     'folders.write', 'contacts.read', 'contacts.write',
                 ],
             ];
-            $respond(new Response(200, ['Content-Type' => 'application/json'], json_encode($meta)));
+            $respond(new Response(200, ['Content-Type' => JSON_CONTENT_TYPE], json_encode($meta)));
             break;
 
         case '.well-known/oauth-protected-resource':
@@ -294,7 +296,7 @@ try {
                 ],
                 'bearer_methods_supported' => ['header'],
             ];
-            $respond(new Response(200, ['Content-Type' => 'application/json'], json_encode($meta)));
+            $respond(new Response(200, ['Content-Type' => JSON_CONTENT_TYPE], json_encode($meta)));
             break;
 
         case 'mcp':
@@ -342,7 +344,7 @@ try {
                     new \RoundcubeMcp\Auth\Credentials($repository, $config)
                 ))->authenticate($rcmail, (string) $userId);
             } catch (RuntimeException $e) {
-                $respond(new Response(403, ['Content-Type' => 'application/json'], json_encode([
+                $respond(new Response(403, ['Content-Type' => JSON_CONTENT_TYPE], json_encode([
                     'error' => 'reauthorization_required',
                 ])));
             }
@@ -373,7 +375,7 @@ try {
             break;
 
         default:
-            $respond(new Response(404, ['Content-Type' => 'application/json'], json_encode(['error' => 'not_found'])));
+            $respond(new Response(404, ['Content-Type' => JSON_CONTENT_TYPE], json_encode(['error' => 'not_found'])));
             break;
     }
 } catch (\Throwable $e) {

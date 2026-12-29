@@ -70,18 +70,14 @@ final class ContactService
      */
     public function saveContact(?string $contactId, array $data, array $scopes): ?array
     {
-        if (!$this->policy->scopesGranted($scopes, ['contacts.write'])) {
-            return null;
-        }
-
         $name = isset($data['name']) && is_string($data['name']) ? trim($data['name']) : '';
         $email = isset($data['email']) && is_string($data['email']) ? trim($data['email']) : '';
 
-        if ($name === '' && $email === '') {
-            return null;
-        }
+        $valid = $this->policy->scopesGranted($scopes, ['contacts.write'])
+            && ($name !== '' || $email !== '')
+            && ($email === '' || filter_var($email, FILTER_VALIDATE_EMAIL) !== false);
 
-        if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        if (!$valid) {
             return null;
         }
 
