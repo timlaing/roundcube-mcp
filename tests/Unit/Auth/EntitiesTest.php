@@ -40,11 +40,49 @@ final class EntitiesTest extends TestCase
         $user->setIdentifier('1');
         self::assertSame('1', $user->getIdentifier());
 
-        self::assertNull((new ClientRepository($repo))->getClientEntity('missing'));
-        self::assertSame('mail.read', (new ScopeRepository($repo))->getScopeEntityByIdentifier('mail.read')?->getIdentifier());
+        $repo->upsertClient('codex', 'Codex', 'http://127.0.0.1:8765/callback');
+        $clientRepo = new ClientRepository($repo);
+        $scopeRepo = new ScopeRepository($repo);
+        $accessRepo = new AccessTokenRepository($repo);
+        $codeRepo = new AuthCodeRepository($repo);
+        $refreshRepo = new RefreshTokenRepository($repo);
+
+        self::assertNull($clientRepo->getClientEntity('missing'));
+        self::assertTrue($clientRepo->validateClient('codex', null, 'authorization_code'));
+        self::assertSame('mail.read', $scopeRepo->getScopeEntityByIdentifier('mail.read')?->getIdentifier());
+        self::assertNull($scopeRepo->getScopeEntityByIdentifier('unknown'));
+        self::assertSame([$scope], $scopeRepo->finalizeScopes([$scope], 'authorization_code', $client, '1', 'abc'));
         self::assertNull((new UserRepository($repo))->getUserEntityByUserCredentials('a', 'b', 'password', $client));
-        self::assertNotNull((new AccessTokenRepository($repo))->getNewToken($client, [$scope], '1'));
-        self::assertNotNull((new AuthCodeRepository($repo))->getNewAuthCode());
-        self::assertNotNull((new RefreshTokenRepository($repo))->getNewRefreshToken());
+
+        $token = $accessRepo->getNewToken($client, [$scope], '1');
+        self::assertNotNull($token);
+        $token->setIdentifier('tok-1');
+        $token->setExpiryDateTime(new \DateTimeImmutable('+1 hour'));
+        $accessRepo->persistNewAccessToken($token);
+        self::assertFalse($accessRepo->isAccessTokenRevoked($token->getIdentifier()));
+        $accessRepo->revokeAccessToken($token->getIdentifier());
+        self::assertTrue($accessRepo->isAccessTokenRevoked($token->getIdentifier()));
+
+        $code = $codeRepo->getNewAuthCode();
+        self::assertNotNull($code);
+        $code->setIdentifier('code-1');
+        $code->setClient($client);
+        $code->setUserIdentifier('1');
+        $code->setRedirectUri('http://127.0.0.1:8765/callback');
+        $code->setExpiryDateTime(new \DateTimeImmutable('+2 minutes'));
+        $codeRepo->persistNewAuthCode($code);
+        self::assertFalse($codeRepo->isAuthCodeRevoked('code-1'));
+        $codeRepo->revokeAuthCode('code-1');
+        self::assertTrue($codeRepo->isAuthCodeRevoked('code-1'));
+
+        $refresh = $refreshRepo->getNewRefreshToken();
+        self::assertNotNull($refresh);
+        $refresh->setIdentifier('ref-1');
+        $refresh->setAccessToken($token);
+        $refresh->setExpiryDateTime(new \DateTimeImmutable('+30 days'));
+        $refreshRepo->persistNewRefreshToken($refresh);
+        self::assertFalse($refreshRepo->isRefreshTokenRevoked('ref-1'));
+        $refreshRepo->revokeRefreshToken('ref-1');
+        self::assertTrue($refreshRepo->isRefreshTokenRevoked('ref-1'));
     }
 }

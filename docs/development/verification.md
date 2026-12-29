@@ -39,6 +39,13 @@ Roundcube 1.6.11 + synthetic IMAP/SMTP stack. Verified on this replica:
 - Requires the PHP 8.5 `array_first()` polyfill guard in Roundcube 1.6.11 and
   `CGIPassAuth On` in Apache so bearer tokens reach PHP.
 
+## Coverage measurement
+
+PHPUnit Clover coverage covers `src/`. The two HTTP front-controller bootstraps
+(`mcp.php`, `roundcube_mcp.php`) are excluded from unit coverage because they
+require a live web server; they are exercised end-to-end by
+`dev/vps/flow-test.py`.
+
 ## Tool surface
 
 All 26 proposed tools are registered in the MCP SDK server with JSON Schemas

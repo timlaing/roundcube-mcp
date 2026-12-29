@@ -66,6 +66,29 @@ final class NativeBackendsTest extends TestCase
         self::assertSame([], $attachments->listAttachments('invalid'));
         self::assertSame('synthetic part body', $attachments->readPart($id, '2', 1000)['content']);
         self::assertNull($attachments->readPart($id, 'bad', 1000));
+
+        // Object/array folder descriptors and identities.
+        $rcmail->storage->folders = [
+            (object) ['name' => 'INBOX', 'folder' => 'INBOX', 'special' => 'inbox'],
+            ['name' => 'Work', 'folder' => 'Work', 'special' => ''],
+            null,
+        ];
+        $rcmail->user->identities = [
+            (object) ['ID' => '1', 'email' => 'alice@example.test', 'name' => 'Alice'],
+            ['ID' => '2', 'email' => 'bob@example.test', 'name' => 'Bob'],
+            ['ID' => '3', 'name' => 'No email'],
+        ];
+        self::assertCount(2, $backend->listFolders());
+        self::assertCount(2, $backend->listIdentities());
+        self::assertSame([], $backend->listMessages('', 25, 0));
+        self::assertCount(1, $backend->searchMessages(['INBOX'], ['subject' => 'Synthetic', 'from' => 'bob', 'to' => 'alice'], 1, 0));
+
+        // Thread with subject and empty header object.
+        $rcmail->storage->headers = [$header, (object) []];
+        $rcmail->storage->message = null;
+        self::assertNotEmpty($backend->getThread($id, 10));
+        $rcmail->storage->message = (object) ['parts' => []];
+        self::assertSame([], $attachments->listAttachments($id));
     }
 
     public function testNativeDraftsMutationsAndContacts(): void
