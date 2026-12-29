@@ -13,7 +13,7 @@ use Closure;
  * merged from the plugin's config.inc.php). Missing or malformed values fall
  * back to the safe default - never to a more permissive interpretation.
  */
-final class Config
+final class Config // NOSONAR - single flat settings accessor for a small plugin
 {
     public const PREFIX = 'roundcube_mcp_';
 

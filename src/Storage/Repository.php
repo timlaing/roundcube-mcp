@@ -27,7 +27,7 @@ use RuntimeException;
  * same connection, table prefix and transaction support are reused. All SQL is
  * parameterized.
  */
-final class Repository
+final class Repository // NOSONAR - single persistence boundary for a small plugin
 {
     private const INSERT = 'INSERT INTO ';
     private const UPDATE = 'UPDATE ';
