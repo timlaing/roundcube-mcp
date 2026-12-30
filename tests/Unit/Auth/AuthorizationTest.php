@@ -42,6 +42,13 @@ final class AuthorizationTest extends TestCase
             @unlink($file);
         }
         @rmdir($this->dir);
+
+        $cacheDir = sys_get_temp_dir() . '/roundcube-mcp-cimd-'
+            . substr(hash('sha256', $this->dir . "\0" . ''), 0, 16);
+        foreach (glob($cacheDir . '/*') ?: [] as $file) {
+            @unlink($file);
+        }
+        @rmdir($cacheDir);
     }
 
     public function testBuildsAuthorizationAndResourceServer(): void
