@@ -339,7 +339,7 @@ namespace {
         public array $identities = [];
         public mixed $identity = null;
 
-        public function get_identity(): ?object
+        public function get_identity(): mixed
         {
             return $this->identity;
         }
@@ -408,7 +408,16 @@ namespace {
             return $this->ok;
         }
 
+        public function set_folder(string $folder): void
+        {
+        }
+
         public function set_flags(array|string $uids, string $flags, ?string $folder = null): bool
+        {
+            return $this->ok;
+        }
+
+        public function set_flag(array|string $uids, string $flag, ?string $folder = null, bool $skip_cache = false): bool
         {
             return $this->ok;
         }
@@ -431,6 +440,11 @@ namespace {
         public function get_raw_body(int|string $uid): string|false
         {
             return "To: bob@example.test\r\nSubject: Synthetic\r\n\r\nSynthetic body";
+        }
+
+        public function get_raw_headers(int|string $uid): string|false
+        {
+            return "To: bob@example.test\r\nSubject: Synthetic";
         }
     }
 

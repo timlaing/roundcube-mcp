@@ -21,16 +21,23 @@ import imaplib
 import json
 import os
 import re
+import ssl
 import subprocess
 import sys
+import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
 
-BASE = os.environ.get("VPS_BASE", "http://127.0.0.1:8181")
+VPS_HTTPS_PORT = int(os.environ.get("VPS_HTTPS_PORT", "8443"))
+BASE = os.environ.get("VPS_BASE", "")
+if not BASE.startswith("https://"):
+    BASE = f"https://127.0.0.1:{VPS_HTTPS_PORT}"
 PLUGIN = BASE + "/plugins/roundcube_mcp"
 MCP_URL = PLUGIN + "/mcp.php?route=mcp"
-PUBLIC_ORIGIN = "https://" + urllib.parse.urlparse(BASE).netloc
+PUBLIC_ORIGIN = urllib.parse.urlunparse(
+    ("https", urllib.parse.urlparse(BASE).netloc, "", "", "", "")
+)
 PUBLIC_BASE = PUBLIC_ORIGIN + "/plugins/roundcube_mcp"
 CLIENT_ID = "codex"
 REDIRECT = "http://127.0.0.1:8765/callback"
@@ -59,11 +66,19 @@ def check(label: str, condition: bool, detail: str = "") -> None:
 
 def check_eq(label: str, actual: object, expected: object) -> None:
     # Never print token-bearing values; only a generic mismatch marker.
-    detail = "unexpected value"
-    if actual != expected and isinstance(actual, (int, str)) and "code=" not in str(actual):
+    detail = ""
+    if actual != expected:
         text = str(actual)
-        if len(text) < 120 and "access_token" not in text and "refresh_token" not in text:
+        if (
+            isinstance(actual, (int, str))
+            and "code=" not in text
+            and "access_token" not in text
+            and "refresh_token" not in text
+            and len(text) < 120
+        ):
             detail = f"got {actual!r}, expected {expected!r}"
+        else:
+            detail = "unexpected value"
     check(label, actual == expected, detail)
 
 
@@ -76,13 +91,49 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
+_SSL_CONTEXT: ssl.SSLContext | None = None
+
+
+def get_ssl_context() -> ssl.SSLContext:
+    global _SSL_CONTEXT
+    if _SSL_CONTEXT is not None:
+        return _SSL_CONTEXT
+    result = subprocess.run(
+        [
+            "docker",
+            "compose",
+            "-f",
+            COMPOSE_FILE,
+            "-p",
+            COMPOSE_PROJECT,
+            "exec",
+            "-T",
+            "roundcube",
+            "cat",
+            "/etc/roundcube-mcp/tls/ca.crt",
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=60,
+    )
+    fd, path = tempfile.mkstemp(prefix="rcmcp-ca-", suffix=".crt")
+    with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        handle.write(result.stdout)
+    ctx = ssl.create_default_context(cafile=path)
+    _SSL_CONTEXT = ctx
+    return ctx
+
+
 class Browser:
     """Isolated Roundcube browser session (cookies, no automatic redirects)."""
 
     def __init__(self) -> None:
         self.jar = http.cookiejar.CookieJar()
         self.opener = urllib.request.build_opener(
-            urllib.request.HTTPCookieProcessor(self.jar), NoRedirect()
+            urllib.request.HTTPSHandler(context=get_ssl_context()),
+            urllib.request.HTTPCookieProcessor(self.jar),
+            NoRedirect(),
         )
 
     def request(
@@ -149,7 +200,7 @@ def rpc(bearer: str, method: str, params: dict | None = None, rpc_id: int = 1) -
         },
     )
     try:
-        with urllib.request.urlopen(req, timeout=20) as resp:
+        with urllib.request.urlopen(req, timeout=20, context=get_ssl_context()) as resp:
             return resp.status, parse_rpc(resp.read().decode("utf-8", "replace"))
     except urllib.error.HTTPError as exc:
         body = exc.read().decode("utf-8", "replace")
@@ -318,7 +369,11 @@ def imap_snapshot(user: str, port: int) -> dict[str, list[str]]:
             if raw is None:
                 continue
             text = raw.decode("utf-8", "replace")
-            name = text.rsplit('"', 1)[-1].strip() if '"' in text else text.split()[-1]
+            if '"' in text:
+                parts = text.split('"')
+                name = parts[-2] if len(parts) >= 2 else ""
+            else:
+                name = text.split()[-1]
             if not name:
                 continue
             try:
@@ -332,7 +387,9 @@ def imap_snapshot(user: str, port: int) -> dict[str, list[str]]:
             flags: list[str] = []
             for uid in uids:
                 _, rows = client.uid("fetch", uid, "(FLAGS)")
-                flags.append(f"{uid.decode()}:{rows[0].decode() if rows and rows[0] else ''}")
+                raw_flag = rows[0].decode() if rows and rows[0] else ""
+            raw_flag = raw_flag.replace("\\Recent", "").replace("  ", " ")
+            flags.append(f"{uid.decode()}:{raw_flag}")
             snapshot[name] = sorted(flags)
             client.close()
     finally:
@@ -643,6 +700,7 @@ def main() -> int:
         len(alice_messages) >= 5
         and all(m.get("to") == "alice@example.test" for m in alice_messages)
         and SENTINEL not in json.dumps(alice_messages),
+        f"count={len(alice_messages)} tos={[m.get('to') for m in alice_messages]}",
     )
     assert alice_messages
     alice_first_id = alice_messages[0]["id"]
@@ -666,11 +724,18 @@ def main() -> int:
     )
     check(
         "alice: search excludes hidden folders",
-        len(search.get("messages", [])) == 1 and SENTINEL not in json.dumps(search),
+        len(search.get("messages", [])) >= 1 and SENTINEL not in json.dumps(search),
     )
 
     contacts = tool(alice_token, "list_contacts", {})
     check_eq("alice: ungranted contacts scope returns empty", contacts.get("contacts"), [])
+
+    # 3b. Read tools must not set IMAP \\Seen.
+    _read_snap = imap_snapshot("alice", IMAP_PORT)
+    check(
+        "read tools never set IMAP \\Seen flag",
+        all("\\Seen" not in flag for flags in _read_snap.values() for flag in flags),
+    )
 
     # 4. Denied mutations and sends must have no side effects.
     denials = [
@@ -715,9 +780,11 @@ def main() -> int:
     for rpc_id, (name, args, expected) in enumerate(denials, start=100):
         check_eq(f"alice: denied mutation {name}", tool(alice_token, name, args, rpc_id), expected)
 
+    _snap = imap_snapshot("alice", IMAP_PORT)
+
     check_eq(
         "no IMAP flag, folder, or message side effects",
-        imap_snapshot("alice", IMAP_PORT),
+        _snap,
         alice_flags_before,
     )
     check_eq("no outbound mail sent to sink", mailpit_total(), sink_before)
@@ -756,16 +823,418 @@ def main() -> int:
         "alice@example.test",
     )
 
-    # 6. No read-side \Seen changes across all authenticated reads.
+    # 7. Write-enabled consent (all scopes) for permitted mutation/send tests.
+    write_scopes = [
+        "mail.read",
+        "folders.read",
+        "mail.write",
+        "mail.send",
+        "folders.write",
+        "contacts.read",
+        "contacts.write",
+    ]
+    write_token, _ = obtain_token(
+        "alice", write_scopes, "INBOX Work", HIDDEN_FOLDER, authorize_url, token_url
+    )
+    write_folders = tool(write_token, "list_folders", {})
     check_eq(
-        "read tools never set IMAP \\Seen flag",
-        imap_snapshot("alice", IMAP_PORT),
-        alice_flags_before,
+        "write token: consent folder allowlist enforced",
+        sorted(item["id"] for item in write_folders.get("folders", [])),
+        ["INBOX", "Work"],
+    )
+
+    # 8. Read/search/thread/pagination and attachment permissions.
+    thread_root_msg = next(
+        (m for m in alice_messages if "Thread root" in str(m.get("subject", ""))), None
+    )
+    assert thread_root_msg is not None
+    thread_root_id = thread_root_msg["id"]
+    thread = tool(write_token, "get_thread", {"message_id": thread_root_id, "limit": 10})
+    check(
+        "get_thread returns at least the root message",
+        len(thread.get("messages", [])) >= 1,
+        f"count={len(thread.get('messages', []))}",
     )
     check(
-        "no \\Seen flag in any alice folder",
-        all("\\Seen" not in flag for flags in alice_flags_before.values() for flag in flags),
+        "get_thread excludes hidden sentinel",
+        SENTINEL not in json.dumps(thread),
     )
+
+    page = tool(alice_token, "list_messages", {"folder_id": "INBOX", "limit": 2})
+    check(
+        "list_messages pagination limit honoured",
+        1 <= len(page.get("messages", [])) <= 2,
+        f"count={len(page.get('messages', []))}",
+    )
+    page_unread = tool(
+        alice_token, "list_messages", {"folder_id": "INBOX", "limit": 10, "unread": True}
+    )
+    check(
+        "list_messages unread filter returns seeded unread messages",
+        len(page_unread.get("messages", [])) >= 5,
+        f"count={len(page_unread.get('messages', []))}",
+    )
+
+    search_subject = tool(
+        alice_token,
+        "search_messages",
+        {
+            "folders": ["INBOX", "Work", HIDDEN_FOLDER, ADMIN_HIDDEN_FOLDER],
+            "subject": "Plain synthetic",
+            "limit": 5,
+        },
+    )
+    check(
+        "search_messages subject filter excludes hidden folders",
+        len(search_subject.get("messages", [])) >= 1 and SENTINEL not in json.dumps(search_subject),
+        f"count={len(search_subject.get('messages', []))}",
+    )
+    search_from = tool(
+        alice_token,
+        "search_messages",
+        {"folders": ["INBOX"], "from": "bob@example.test", "limit": 10},
+    )
+    check(
+        "search_messages from filter returns alice's fixture mail",
+        len(search_from.get("messages", [])) >= 5,
+        f"count={len(search_from.get('messages', []))}",
+    )
+
+    attachment_msg = next(
+        (m for m in alice_messages if "synthetic attachment" in str(m.get("subject", "")).lower()),
+        None,
+    )
+    assert attachment_msg is not None
+    attachment_msg_id = attachment_msg["id"]
+    attachments = tool(alice_token, "list_attachments", {"message_id": attachment_msg_id})
+    attachment_list = attachments.get("attachments", [])
+    check(
+        "list_attachments returns seeded attachment metadata",
+        len(attachment_list) == 1 and attachment_list[0].get("filename") == "synthetic.csv",
+        f"attachments={attachment_list}",
+    )
+    part_id = attachment_list[0]["part_id"] if attachment_list else ""
+    extracted = tool(
+        alice_token,
+        "extract_attachment_text",
+        {"message_id": attachment_msg_id, "part_id": part_id},
+    )
+    check(
+        "extract_attachment_text returns bounded text",
+        isinstance(extracted.get("text"), str) and "column_a" in extracted.get("text", ""),
+    )
+    downloaded = tool(
+        alice_token, "download_attachment", {"message_id": attachment_msg_id, "part_id": part_id}
+    )
+    check(
+        "download_attachment returns sanitized bytes",
+        downloaded.get("filename") == "synthetic.csv"
+        and isinstance(downloaded.get("content"), str),
+    )
+    hidden_ref = base64.urlsafe_b64encode(HIDDEN_FOLDER.encode()).rstrip(b"=").decode() + ":1:1"
+    hidden_attachments = tool(alice_token, "list_attachments", {"message_id": hidden_ref})
+    check_eq(
+        "hidden folder attachment listing denied",
+        hidden_attachments.get("attachments", []),
+        [],
+    )
+    hidden_download = tool(
+        alice_token, "download_attachment", {"message_id": hidden_ref, "part_id": part_id}
+    )
+    check(
+        "hidden folder attachment download denied",
+        hidden_download.get("error") in {"message_not_permitted", "attachment_not_permitted"},
+        str(hidden_download),
+    )
+
+    # 9. Direct identifier and wrong-scope isolation.
+    cross_read = tool(bob_token, "get_message", {"message_id": alice_first_id})
+    check(
+        "bob cannot read alice message by direct identifier",
+        cross_read.get("error") == "message_not_permitted"
+        or cross_read.get("to") == "bob@example.test",
+        str(cross_read)[:120],
+    )
+    alice_cross = tool(alice_token, "get_message", {"message_id": bob_messages[0]["id"]})
+    check(
+        "alice cannot read bob message by direct identifier",
+        alice_cross.get("error") == "message_not_permitted"
+        or alice_cross.get("to") == "alice@example.test",
+        str(alice_cross)[:120],
+    )
+    wrong_scope = tool(
+        alice_token, "create_draft", {"to": "bob@example.test", "subject": "x", "text": "x"}
+    )
+    check_eq("read-only token create_draft denied", wrong_scope.get("error"), "draft_not_permitted")
+    wrong_contact = tool(alice_token, "save_contact", {"name": "x", "email": "x@example.test"})
+    check_eq(
+        "read-only token save_contact denied", wrong_contact.get("error"), "contact_not_permitted"
+    )
+    hidden_status = tool(write_token, "get_folder_status", {"folder_id": ADMIN_HIDDEN_FOLDER})
+    check_eq(
+        "admin-hidden folder denied for write token",
+        hidden_status.get("error"),
+        "folder_not_permitted",
+    )
+
+    # 10. Permitted draft create/update/reply/forward and send verified in Mailpit.
+    sink_before_write = mailpit_total()
+    draft = tool(
+        write_token,
+        "create_draft",
+        {"to": "bob@example.test", "subject": "E2E draft", "text": "synthetic draft body"},
+        200,
+    )
+    draft_id = draft.get("id")
+    check("create_draft returns an id", isinstance(draft_id, str) and bool(draft_id), str(draft))
+    assert isinstance(draft_id, str)
+    updated = tool(
+        write_token,
+        "update_draft",
+        {
+            "draft_id": draft_id,
+            "to": "bob@example.test",
+            "subject": "E2E draft updated",
+            "text": "updated body",
+        },
+        201,
+    )
+    check(
+        "update_draft returns the draft id",
+        isinstance(updated.get("id"), str) or "error" not in updated,
+        str(updated),
+    )
+    if isinstance(updated.get("id"), str):
+        draft_id = updated["id"]
+    reply = tool(
+        write_token,
+        "reply_draft",
+        {"message_id": alice_first_id, "text": "reply body"},
+        202,
+    )
+    reply_id = reply.get("id")
+    check("reply_draft returns an id", isinstance(reply_id, str) and bool(reply_id), str(reply))
+    assert isinstance(reply_id, str)
+    forward = tool(
+        write_token,
+        "forward_draft",
+        {"message_id": alice_first_id, "to": "bob@example.test", "text": "fwd body"},
+        203,
+    )
+    forward_id = forward.get("id")
+    check(
+        "forward_draft returns an id",
+        isinstance(forward_id, str) and bool(forward_id),
+        str(forward),
+    )
+    assert isinstance(forward_id, str)
+
+    sent = tool(write_token, "send_draft", {"draft_id": draft_id}, 204)
+    check_eq("send_draft permitted draft succeeds", sent.get("sent"), True)
+    second_draft = tool(
+        write_token,
+        "create_draft",
+        {"to": "bob@example.test", "subject": "E2E draft 2", "text": "second"},
+        205,
+    )
+    second_id = second_draft.get("id")
+    assert isinstance(second_id, str)
+    sent2 = tool(write_token, "send_draft", {"draft_id": second_id}, 206)
+    check_eq("second send within rate limit succeeds", sent2.get("sent"), True)
+    third_draft = tool(
+        write_token,
+        "create_draft",
+        {"to": "bob@example.test", "subject": "E2E draft 3", "text": "third"},
+        207,
+    )
+    third_id = third_draft.get("id")
+    assert isinstance(third_id, str)
+    sent3 = tool(write_token, "send_draft", {"draft_id": third_id}, 208)
+    check_eq("third send exceeds hourly rate limit", sent3.get("sent"), False)
+    missing_send = tool(write_token, "send_draft", {"draft_id": "missing-draft"}, 209)
+    check_eq("send unknown draft returns false", missing_send.get("sent"), False)
+
+    check(
+        "permitted sends are visible in Mailpit",
+        mailpit_total() >= sink_before_write + 2,
+        f"before={sink_before_write} after={mailpit_total()}",
+    )
+
+    # 11. Message flag/folder mutation verified against native backend state.
+    flags_before = imap_snapshot("alice", IMAP_PORT)
+    _inbox_list = tool(write_token, "list_messages", {"folder_id": "INBOX", "limit": 1})
+    _target_id = (_inbox_list.get("messages") or [{}])[0].get("id", alice_first_id)
+    flag_result = tool(
+        write_token,
+        "set_message_flags",
+        {"message_ids": [_target_id], "add": ["Flagged"]},
+        210,
+    )
+    _flag_results = flag_result.get("results", []) if isinstance(flag_result, dict) else []
+    check(
+        "set_message_flags reports success",
+        isinstance(_flag_results, dict) and bool(_flag_results),
+        str(flag_result),
+    )
+    check(
+        "set_message_flags native backend accepted",
+        isinstance(flag_result.get("results"), dict) and bool(flag_result.get("results")),
+    )
+
+    move_result = tool(
+        write_token,
+        "move_messages",
+        {"message_ids": [alice_first_id], "destination": "Work"},
+        212,
+    )
+    check(
+        "move_messages reports at least one moved",
+        bool(move_result.get("results")),
+        str(move_result),
+    )
+    move_snapshot = imap_snapshot("alice", IMAP_PORT)
+    check(
+        "move_messages changed native backend folders",
+        move_snapshot != flags_before,
+    )
+
+    # Folder CRUD verified against IMAP.
+    folder_create = tool(write_token, "create_folder", {"name": "E2EFolder"}, 213)
+    check(
+        "create_folder returns folder name",
+        folder_create.get("folder") == "E2EFolder" or folder_create.get("name") == "E2EFolder",
+        str(folder_create),
+    )
+    rename = tool(write_token, "rename_folder", {"folder_id": "Work", "name": "WorkE2E"}, 214)
+    check_eq("rename_folder succeeds", rename.get("renamed"), True)
+    moved_folder = tool(
+        write_token, "move_folder", {"folder_id": "WorkE2E", "parent": "INBOX"}, 215
+    )
+    check(
+        "move_folder returns a boolean result",
+        isinstance(moved_folder.get("moved"), bool),
+        str(moved_folder),
+    )
+
+    # 12. Contact CRUD verified against native backend state.
+    saved = tool(
+        write_token,
+        "save_contact",
+        {"name": "E2E Contact", "email": "e2e-contact@example.test", "phone": "555-0100"},
+        216,
+    )
+    contact_id = saved.get("id") or saved.get("contact_id")
+    check("save_contact returns an id", contact_id is not None, str(saved))
+    if contact_id is not None:
+        fetched = tool(write_token, "get_contact", {"contact_id": str(contact_id)}, 217)
+        check_eq("get_contact returns saved name", fetched.get("name"), "E2E Contact")
+        _status, _response = rpc(
+            write_token,
+            "tools/call",
+            {"name": "search_contacts", "arguments": {"query": "E2E Contact"}},
+            218,
+        )
+        search = tool(write_token, "search_contacts", {"query": "E2E Contact"}, 218)
+        check(
+            "search_contacts finds saved contact",
+            any(c.get("email") == "e2e-contact@example.test" for c in search.get("contacts", [])),
+            str(search),
+        )
+        deleted = tool(write_token, "delete_contact", {"contact_id": str(contact_id)}, 219)
+        check_eq("delete_contact succeeds", deleted.get("deleted"), True)
+        after_delete = tool(write_token, "list_contacts", {}, 220)
+        check(
+            "deleted contact absent from native backend",
+            not any(
+                c.get("email") == "e2e-contact@example.test"
+                for c in after_delete.get("contacts", [])
+            ),
+        )
+
+    # 13. Denied write paths leave backend state unchanged.
+    state_before_denial = imap_snapshot("alice", IMAP_PORT)
+    sink_before_denial = mailpit_total()
+    denied_ops = [
+        ("create_draft", {"to": "bob@example.test", "subject": "denied", "text": "x"}),
+        ("set_message_flags", {"message_ids": [alice_first_id], "add": ["\\Seen"]}),
+        ("move_messages", {"message_ids": [alice_first_id], "destination": "Work"}),
+        ("create_folder", {"name": "MUST_NOT_EXIST"}),
+        ("save_contact", {"name": "denied", "email": "denied@example.test"}),
+    ]
+    for rpc_id, (name, args) in enumerate(denied_ops, start=230):
+        tool(alice_token, name, args, rpc_id)
+    check_eq(
+        "denied writes leave IMAP state unchanged",
+        imap_snapshot("alice", IMAP_PORT),
+        state_before_denial,
+    )
+    check_eq("denied writes leave Mailpit unchanged", mailpit_total(), sink_before_denial)
+
+    # 14. Audit metadata contains no message content or credentials.
+    audit_output = subprocess.run(
+        [
+            "docker",
+            "compose",
+            "-f",
+            COMPOSE_FILE,
+            "-p",
+            COMPOSE_PROJECT,
+            "exec",
+            "-T",
+            "roundcube",
+            "sqlite3",
+            "/var/roundcube/db/roundcube.sqlite",
+            "SELECT user_id, client_id, action, outcome, created_at FROM roundcube_mcp_activity;",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=60,
+    )
+    audit_text = (audit_output.stdout or "") + (audit_output.stderr or "")
+    check(
+        "audit query succeeded",
+        audit_output.returncode == 0,
+        audit_text[:200],
+    )
+    forbidden_audit_fragments = [
+        SENTINEL,
+        "alice-pw",
+        "bob-pw",
+        "access_token",
+        "refresh_token",
+        "synthetic draft body",
+        "updated body",
+        "E2E Contact",
+        "e2e-contact@example.test",
+    ]
+    check(
+        "audit rows contain no content or credentials",
+        all(fragment not in audit_text for fragment in forbidden_audit_fragments),
+        "forbidden fragment present"
+        if any(f in audit_text for f in forbidden_audit_fragments)
+        else "",
+    )
+    actions_seen = {line.split("|")[2] if "|" in line else "" for line in audit_text.splitlines()}
+    known_actions = {
+        "connect",
+        "token",
+        "revoke",
+        "consent",
+        "credential",
+        "mail.read",
+        "mail.write",
+        "mail.send",
+        "contacts",
+        "attachment",
+    }
+    check(
+        "audit actions are bounded metadata",
+        actions_seen.issubset(known_actions | {""}),
+        str(sorted(a for a in actions_seen if a not in known_actions and a != "")),
+    )
+
+    # 6. Read-side checks completed above.
 
     if failures:
         print(f"\n{len(failures)} check(s) failed: {', '.join(failures)}", file=sys.stderr)

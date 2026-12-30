@@ -19,6 +19,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         php-mysql \
         php-sqlite3 \
         php-xml \
+        openssl \
         php-zip \
         sqlite3 \
         unzip \

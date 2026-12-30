@@ -56,6 +56,10 @@ class rcube_imap // NOSONAR - upstream API
     {
     }
 
+    public function set_flag(array|string $uids, string $flag, ?string $folder = null, bool $skip_cache = false): bool // NOSONAR - upstream API
+    {
+    }
+
     public function create_folder(string $folder, bool $subscribe = true): bool // NOSONAR - upstream API
     {
     }

@@ -8,7 +8,7 @@ class rcube_user_stub // NOSONAR - upstream API
     public mixed $ID = null;
     public mixed $identities = [];
 
-    public function get_identity(): ?object // NOSONAR - upstream API
+    public function get_identity(): mixed // NOSONAR - upstream API
     {
     }
 }

@@ -18,8 +18,7 @@ cat > "${RC_ROOT}/config/config.inc.php" <<PHP
 \$config['db_dsnw'] = '${DSN}';
 \$config['default_host'] = 'greenmail:3143';
 \$config['default_port'] = 3143;
-\$config['smtp_server'] = 'mailpit';
-\$config['smtp_port'] = 1025;
+\$config['smtp_host'] = 'mailpit:1025';
 \$config['smtp_user'] = '';
 \$config['smtp_pass'] = '';
 \$config['username_domain'] = 'example.test';
@@ -29,10 +28,13 @@ cat > "${RC_ROOT}/config/config.inc.php" <<PHP
 # Synthetic-only plugin settings: HTTPS-looking public base URL for discovery
 # tests, with the local HTTP port so Host checks match the replica.
 \$config['roundcube_mcp_enabled'] = true;
-\$config['roundcube_mcp_read_only'] = true;
-\$config['roundcube_mcp_allow_send'] = false;
+\$config['roundcube_mcp_read_only'] = false;
+\$config['roundcube_mcp_allow_send'] = true;
+\$config['roundcube_mcp_allow_contacts'] = true;
+\$config['roundcube_mcp_allow_attachments'] = true;
+\$config['roundcube_mcp_send_limit_per_hour'] = 2;
 \$config['roundcube_mcp_hidden_folders'] = ['Private/Nested'];
-\$config['roundcube_mcp_public_base_url'] = 'https://127.0.0.1:${VPS_HTTP_PORT:-8180}/plugins/roundcube_mcp';
+\$config['roundcube_mcp_public_base_url'] = 'https://127.0.0.1:${VPS_HTTPS_PORT:-8443}/plugins/roundcube_mcp';
 \$config['roundcube_mcp_oauth_key_dir'] = '/etc/roundcube-mcp/keys';
 \$config['roundcube_mcp_credential_key_file'] = '/etc/roundcube-mcp/credential.key';
 PHP
@@ -102,8 +104,65 @@ php -r '
     $credentials = new RoundcubeMcp\Auth\Credentials($repo, $config);
     $credentials->store("1", "alice@example.test", "alice-pw");
     $credentials->store("2", "bob@example.test", "bob-pw");
+    foreach ([1 => "alice@example.test", 2 => "bob@example.test"] as $uid => $email) {
+        $check = $rcmail->db->query("SELECT identity_id FROM " . $rcmail->db->table_name("identities") . " WHERE user_id = ? AND del = 0", $uid);
+        if (!$rcmail->db->num_rows($check)) {
+            $rcmail->db->query(
+                "INSERT INTO " . $rcmail->db->table_name("identities")
+                . " (user_id, changed, standard, name, email) VALUES (?, ?, 1, ?, ?)",
+                $uid,
+                date("Y-m-d H:i:s"),
+                $email,
+                $email
+            );
+        }
+    }
 '
 
+# Genuine local HTTPS for the enabled replica: synthetic CA + server cert.
+TLS_DIR=/etc/roundcube-mcp/tls
+mkdir -p "${TLS_DIR}"
+if [ ! -f "${TLS_DIR}/ca.crt" ]; then
+    openssl genrsa -out "${TLS_DIR}/ca.key" 2048 >/dev/null 2>&1
+    openssl req -x509 -new -nodes -key "${TLS_DIR}/ca.key" -sha256 -days 365 \
+        -subj "/CN=Roundcube MCP Synthetic CA" \
+        -addext "basicConstraints=critical,CA:TRUE" \
+        -addext "keyUsage=critical,keyCertSign,cRLSign" \
+        -out "${TLS_DIR}/ca.crt" >/dev/null 2>&1
+    openssl genrsa -out "${TLS_DIR}/server.key" 2048 >/dev/null 2>&1
+    openssl req -new -key "${TLS_DIR}/server.key" -out "${TLS_DIR}/server.csr" \
+        -subj "/CN=127.0.0.1" >/dev/null 2>&1
+    printf 'subjectAltName=IP:127.0.0.1,DNS:localhost\n' > "${TLS_DIR}/san.cnf"
+    openssl x509 -req -in "${TLS_DIR}/server.csr" -CA "${TLS_DIR}/ca.crt" \
+        -CAkey "${TLS_DIR}/ca.key" -CAcreateserial -out "${TLS_DIR}/server.crt" \
+        -days 365 -sha256 -extfile "${TLS_DIR}/san.cnf" >/dev/null 2>&1
+fi
+chown -R root:www-data "${TLS_DIR}"
+chmod 0750 "${TLS_DIR}"
+chmod 0640 "${TLS_DIR}"/*.key "${TLS_DIR}"/*.crt
+
+a2enmod ssl >/dev/null 2>&1 || true
+cat > /etc/apache2/sites-available/roundcube-mcp-ssl.conf <<'APACHE'
+<IfModule mod_ssl.c>
+<VirtualHost *:443>
+    DocumentRoot /var/www/roundcube
+    <Directory /var/www/roundcube>
+        AllowOverride All
+        Require all granted
+        CGIPassAuth On
+    </Directory>
+    SSLEngine on
+    SSLCertificateFile /etc/roundcube-mcp/tls/server.crt
+    SSLCertificateKeyFile /etc/roundcube-mcp/tls/server.key
+APACHE
+cat "${PLUGIN_DIR}/apache/well-known.conf" >> /etc/apache2/sites-available/roundcube-mcp-ssl.conf
+cat >> /etc/apache2/sites-available/roundcube-mcp-ssl.conf <<'APACHE'
+</VirtualHost>
+</IfModule>
+APACHE
+a2ensite roundcube-mcp-ssl >/dev/null 2>&1 || true
+# ports.conf already defines Listen 443 inside <IfModule ssl_module>, which is
+# active because mod_ssl is enabled above. Do not add a duplicate listener.
 # Route standard RFC 8414 / RFC 9728 well-known URLs through the existing
 # Roundcube Apache vhost (no extra daemon or service).
 VHOST=/etc/apache2/sites-available/000-default.conf

@@ -117,4 +117,85 @@ final class NativeBackendsTest extends TestCase
         self::assertNotNull($contacts->getContact('9', ['contacts.read']));
         self::assertTrue($contacts->deleteContact('9', ['contacts.write']));
     }
+
+    public function testNativeMutationBranches(): void
+    {
+        $mutations = new NativeMutationBackend();
+        self::assertFalse($mutations->renameFolder('', 'X'));
+        self::assertFalse($mutations->renameFolder('INBOX', ''));
+        self::assertFalse($mutations->moveFolder('', 'Trash'));
+        self::assertTrue($mutations->moveFolder('INBOX/One', ''));
+        self::assertSame('New', $mutations->createFolder('', 'New'));
+        // empty flag is skipped
+        self::assertSame(['SU5CT1g=:1:1' => true], $mutations->setFlags(['SU5CT1g=:1:1'], [''], ['Seen']));
+    }
+
+    public function testNativeDraftFallback(): void
+    {
+        $storage = new class extends \rcube_imap {
+            public function get_raw_body(int|string $uid): string|false
+            {
+                return "To: bob@example.test\\r\\nSubject: Synthetic\\r\\n\\r\\nSynthetic body";
+            }
+
+            public function save_message(string $folder, mixed &$message, string $headers = '', bool $is_file = false, array $flags = [], mixed $date = null, bool $binary = false): int|false
+            {
+                return 42;
+            }
+
+            public function move_message(array|string $uids, string $folder, ?string $from = null): bool
+            {
+                return true;
+            }
+        };
+        \rcmail::get_instance()->storage = $storage;
+        \rcmail::get_instance()->user->identity = (object) ['email' => 'alice@example.test'];
+        \rcube_smtp::$sent = false;
+
+        $drafts = new NativeDraftBackend(Config::fromArray([]));
+        $saved = $drafts->saveDraft(['to' => 'bob@example.test', 'subject' => 'Hi', 'text' => 'Body']);
+        self::assertNotNull($saved);
+        self::assertSame('bob@example.test', $drafts->getDraft($saved['id'])['to']);
+        self::assertNotNull($drafts->updateDraft($saved['id'], ['subject' => 'Updated']));
+        self::assertTrue($drafts->sendDraft($saved['id']));
+    }
+
+    public function testNativeAttachmentStructureParts(): void
+    {
+        $rcmail = \rcmail::get_instance();
+        $id = 'SU5CT1g=:1:1';
+        $rcmail->storage->message = (object) [
+            'structure' => (object) [
+                'parts' => [
+                    (object) [
+                        'mime_id' => '2',
+                        'filename' => 'note.txt',
+                        'mimetype' => 'text/plain',
+                        'disposition' => 'attachment',
+                        'size' => 10,
+                    ],
+                    (object) ['mime_id' => '3'],
+                    'not-an-object',
+                ],
+            ],
+        ];
+
+        $attachments = new NativeAttachmentBackend();
+        self::assertCount(1, $attachments->listAttachments($id));
+        self::assertSame('synthetic part body', $attachments->readPart($id, '2', 1000)['content']);
+        self::assertNull($attachments->readPart($id, '9', 1000));
+
+        $rcmail->storage->message = (object) [
+            'parts' => [
+                (object) ['mime_id' => '4', 'filename' => '', 'mimetype' => 'text/plain', 'disposition' => 'inline', 'size' => 1],
+            ],
+        ];
+        self::assertSame([], $attachments->listAttachments($id));
+    }
+    public function testNativeMutationInvalidRef(): void
+    {
+        $mutations = new NativeMutationBackend();
+        self::assertSame(['bad' => false], $mutations->setFlags(['bad'], ['Seen'], []));
+        self::assertSame(['bad' => false], $mutations->moveMessages(['bad'], 'Trash'));
+    }
 }

@@ -34,7 +34,7 @@ final class NativeContactBackend implements ContactBackend
             return null;
         }
 
-        return $this->normalize($this->book()->get_record($contactId));
+        return $this->normalize($this->book()->get_record($contactId, true));
     }
 
     public function saveContact(?string $contactId, array $data): ?array
@@ -69,7 +69,7 @@ final class NativeContactBackend implements ContactBackend
             return false;
         }
 
-        return $this->book()->delete($contactId);
+        return (bool) $this->book()->delete($contactId);
     }
 
     private function book(): \rcube_addressbook
@@ -85,20 +85,39 @@ final class NativeContactBackend implements ContactBackend
     /**
      * @return list<array<string, mixed>>
      */
-    private function collect(\rcube_addressbook_results $result, int $limit, int $offset): array
+    private function collect(\rcube_addressbook_results|\rcube_result_set $result, int $limit, int $offset): array
     {
+        if (isset($result->records) && is_array($result->records)) {
+            return $this->collectRows($result->records, $limit, $offset);
+        }
+
+        $rows = [];
+        while (true) {
+            $row = $result->next();
+            if (!is_array($row)) {
+                break;
+            }
+            $rows[] = $row;
+        }
+
+        return $this->collectRows($rows, $limit, $offset);
+    }
+
+    /**
+     * @param array<int, mixed> $rows
+     * @return list<array<string, mixed>>
+     */
+    private function collectRows(array $rows, int $limit, int $offset): array
+    {
+        $selected = array_slice($rows, $offset, $limit);
         $out = [];
-        $index = 0;
-        while (($row = $result->next()) !== false) {
-            if ($index++ < $offset) {
+        foreach ($selected as $row) {
+            if (!is_array($row)) {
                 continue;
             }
             $normalized = $this->normalize($row);
             if ($normalized !== null) {
                 $out[] = $normalized;
-            }
-            if (count($out) >= $limit) {
-                break;
             }
         }
 
@@ -122,6 +141,9 @@ final class NativeContactBackend implements ContactBackend
 
         $name = $row['name'] ?? '';
         $email = $row['email:home'] ?? $row['email'] ?? '';
+        if (is_array($email)) {
+            $email = $email[0] ?? '';
+        }
 
         return [
             'id' => $id,
