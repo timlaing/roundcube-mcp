@@ -45,21 +45,14 @@ final class DiscoveryMetadata
      */
     public function protectedResourceMetadataUrl(): string
     {
-        $paths = $this->protectedResourceWellKnownPaths();
         $resource = $this->resource();
-
-        foreach ($paths as $wellKnown => $candidate) {
-            if ($candidate === $resource) {
-                $parts = $this->parts();
-                if ($parts === null) {
-                    return '';
-                }
-
-                return $this->origin($parts) . $wellKnown;
-            }
+        $parts = $this->parts();
+        if ($resource === '' || $parts === null) {
+            return '';
         }
 
-        return '';
+        return $this->origin($parts) . self::PROTECTED_RESOURCE_WELL_KNOWN
+            . $this->basePath($parts) . '/mcp.php?route=mcp';
     }
 
     /**
