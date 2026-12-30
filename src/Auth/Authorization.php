@@ -10,6 +10,11 @@ use League\OAuth2\Server\Grant\AuthCodeGrant;
 use League\OAuth2\Server\Grant\RefreshTokenGrant;
 use League\OAuth2\Server\ResourceServer;
 use RoundcubeMcp\Auth\ClientIdMetadata;
+use RoundcubeMcp\Auth\DiscoveryMetadata;
+use RoundcubeMcp\Auth\ResourceAuthCodeGrant;
+use RoundcubeMcp\Auth\ResourceBearerTokenResponse;
+use RoundcubeMcp\Auth\ResourceBearerTokenValidator;
+use RoundcubeMcp\Auth\ResourceRefreshTokenGrant;
 use RoundcubeMcp\Auth\FileCimdCache;
 use RoundcubeMcp\Auth\HttpCimdFetcher;
 use RoundcubeMcp\Auth\Repositories\AccessTokenRepository;
@@ -48,12 +53,15 @@ final class Authorization
 
         $privateKey = $this->privateKey();
 
+        $resource = (new DiscoveryMetadata($this->config))->resource();
+
         $server = new AuthorizationServer(
             $clientRepository,
             $accessTokenRepository,
             $scopeRepository,
             $privateKey,
-            $this->encryptionKey()
+            $this->encryptionKey(),
+            new ResourceBearerTokenResponse()
         );
 
         // Rotation is mandatory: redeeming a refresh token revokes both the
@@ -63,15 +71,17 @@ final class Authorization
         $accessTokenTTL = new \DateInterval('PT' . $this->config->accessTokenTtl() . 'S');
         $refreshTokenTTL = new \DateInterval('PT' . $this->config->refreshTokenTtl() . 'S');
 
-        $authCodeGrant = new AuthCodeGrant(
+        $authCodeGrant = new ResourceAuthCodeGrant(
             $authCodeRepository,
             $refreshTokenRepository,
             new \DateInterval('PT' . $this->config->authorizationCodeTtl() . 'S')
         );
+        $authCodeGrant->setResource($resource);
         $authCodeGrant->setRefreshTokenTTL($refreshTokenTTL);
         $server->enableGrantType($authCodeGrant, $accessTokenTTL);
 
-        $refreshTokenGrant = new RefreshTokenGrant($refreshTokenRepository);
+        $refreshTokenGrant = new ResourceRefreshTokenGrant($refreshTokenRepository);
+        $refreshTokenGrant->setResource($resource);
         $refreshTokenGrant->setRefreshTokenTTL($refreshTokenTTL);
         $server->enableGrantType($refreshTokenGrant, $accessTokenTTL);
 
@@ -81,10 +91,16 @@ final class Authorization
     public function resourceServer(): ResourceServer
     {
         $accessTokenRepository = new AccessTokenRepository($this->repository);
+        $resource = (new DiscoveryMetadata($this->config))->resource();
 
         return new ResourceServer(
             $accessTokenRepository,
-            $this->publicKey()
+            $this->publicKey(),
+            new ResourceBearerTokenValidator(
+                $accessTokenRepository,
+                $this->publicKey(),
+                $resource
+            )
         );
     }
 

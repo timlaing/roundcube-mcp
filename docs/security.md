@@ -51,6 +51,19 @@ pending authorization codes, grants and the enrolled backend credential.
 Do not open a public issue for a vulnerability - use GitHub Security
 Advisories. See the repository `SECURITY.md`.
 
+## OAuth resource indicators (RFC 8707)
+
+Tokens are issued for the single configured MCP resource identifier
+(`DiscoveryMetadata::resource()`, i.e. `publicBaseUrl() + '/mcp.php?route=mcp'`)
+and carry it as a dedicated `resource` claim. The protected-resource metadata
+advertises that same identifier. The resource server rejects bearer tokens whose
+`resource` claim does not match the configured resource, while preserving
+League's client identity in `aud[0]`. Authorization and token requests accept a
+missing or matching `resource` parameter and reject mismatched ones with
+`invalid_target`. Refresh tokens are bound to the same resource and refresh
+exchanges for a different resource are rejected. Client identity, per-user and
+per-app consent, scopes and folder restrictions are unchanged.
+
 ## TLS
 
 No TLS verification bypass is provided. For an internal CA, configure your
