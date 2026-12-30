@@ -6,6 +6,7 @@ use Nyholm\Psr7\Factory\Psr17Factory;
 use Nyholm\Psr7\Response;
 use RoundcubeMcp\Auth\Authorization;
 use RoundcubeMcp\Auth\DiscoveryMetadata;
+use RoundcubeMcp\Auth\Revocation;
 use RoundcubeMcp\Config;
 use RoundcubeMcp\Mcp\Server as McpServer;
 use RoundcubeMcp\Storage\Repository;
@@ -336,14 +337,7 @@ try {
 
         case 'revoke':
         case 'oauth/revoke':
-            $params = [];
-            parse_str((string) $request->getBody()->getContents(), $params);
-            $token = isset($params['token']) && is_string($params['token']) ? $params['token'] : '';
-            if ($token !== '') {
-                $repository->revokeAccessToken($token);
-                $repository->revokeRefreshToken($token);
-            }
-            $respond(new Response(200, ['Content-Type' => JSON_CONTENT_TYPE], json_encode(['revoked' => true])));
+            $respond((new Revocation($repository, $config))->handle($request));
             break;
 
         case '.well-known/oauth-authorization-server':

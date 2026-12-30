@@ -13,6 +13,7 @@ use RoundcubeMcp\Settings\SettingsController;
 use RoundcubeMcp\Storage\Repository;
 use RoundcubeMcp\Tests\Support\FakeDbState;
 
+
 final class SettingsControllerTest extends TestCase
 {
     public function testRenderEscapeCsrfConsentAndRevocation(): void
@@ -57,7 +58,101 @@ final class SettingsControllerTest extends TestCase
         self::assertSame([], $repo->getGrants('1'));
 
         self::assertTrue($controller->handle(['_token' => 'synthetic-csrf', 'rcmcp_action' => 'revoke_all'], '1', 'synthetic-csrf'));
+        self::assertFalse($credentials->hasCredential('1'));
         self::assertNotEmpty($activity->recent('1'));
         @unlink($keyFile);
+    }
+
+    public function testRevokeAllInvalidatesTokensAuthCodesGrantsAndBackendCredential(): void
+    {
+        \rcube_db::$state = new FakeDbState();
+        $keyFile = tempnam(sys_get_temp_dir(), 'rcmcp-key');
+        file_put_contents($keyFile, base64_encode(random_bytes(SODIUM_CRYPTO_SECRETBOX_KEYBYTES)));
+
+        $repo = new Repository(static fn (): \rcube_db => new \rcube_db());
+        $config = Config::fromArray(['roundcube_mcp_credential_key_file' => $keyFile]);
+        $credentials = new Credentials($repo, $config);
+        $controller = new SettingsController($repo, $credentials, new Activity($repo), $config);
+
+        $credentials->store('1', 'alice@example.test', 'backend-pw');
+        $client = new \RoundcubeMcp\Auth\Entities\Client();
+        $client->setIdentifier('codex');
+        $this->seedTokensAndCode($repo, $client, '1');
+        $repo->createGrant('1', 'codex', ['mail.read']);
+
+        self::assertTrue($controller->handle(['_token' => 'synthetic-csrf', 'rcmcp_action' => 'revoke_all'], '1', 'synthetic-csrf'));
+        self::assertFalse($credentials->hasCredential('1'));
+        self::assertTrue($repo->isAccessTokenRevoked('at-1'));
+        self::assertTrue($repo->isRefreshTokenRevoked('rt-1'));
+        self::assertTrue($repo->isAuthCodeRevoked('code-1'));
+        self::assertSame([], $repo->getGrants('1'));
+        @unlink($keyFile);
+    }
+
+    public function testRevokeSingleClientKeepsOtherClientCredentialsAndTokens(): void
+    {
+        \rcube_db::$state = new FakeDbState();
+        $keyFile = tempnam(sys_get_temp_dir(), 'rcmcp-key');
+        file_put_contents($keyFile, base64_encode(random_bytes(SODIUM_CRYPTO_SECRETBOX_KEYBYTES)));
+
+        $repo = new Repository(static fn (): \rcube_db => new \rcube_db());
+        $config = Config::fromArray(['roundcube_mcp_credential_key_file' => $keyFile]);
+        $credentials = new Credentials($repo, $config);
+        $controller = new SettingsController($repo, $credentials, new Activity($repo), $config);
+
+        $credentials->store('1', 'alice@example.test', 'backend-pw');
+        $first = new \RoundcubeMcp\Auth\Entities\Client();
+        $first->setIdentifier('codex');
+        $second = new \RoundcubeMcp\Auth\Entities\Client();
+        $second->setIdentifier('opencode');
+        $this->seedTokensAndCode($repo, $first, '1', 'at-1', 'rt-1', 'code-1');
+        $this->seedTokensAndCode($repo, $second, '1', 'at-2', 'rt-2', 'code-2');
+        $repo->createGrant('1', 'codex', ['mail.read']);
+        $repo->createGrant('1', 'opencode', ['mail.read']);
+
+        self::assertTrue($controller->handle([
+            '_token' => 'synthetic-csrf',
+            'rcmcp_action' => 'revoke',
+            'client_id' => 'codex',
+        ], '1', 'synthetic-csrf'));
+        self::assertTrue($repo->isAccessTokenRevoked('at-1'));
+        self::assertTrue($repo->isRefreshTokenRevoked('rt-1'));
+        self::assertTrue($repo->isAuthCodeRevoked('code-1'));
+        self::assertFalse($repo->isAccessTokenRevoked('at-2'));
+        self::assertFalse($repo->isRefreshTokenRevoked('rt-2'));
+        self::assertFalse($repo->isAuthCodeRevoked('code-2'));
+        self::assertTrue($credentials->hasCredential('1'));
+        self::assertSame(['opencode'], array_column($repo->getGrants('1'), 'client_id'));
+        @unlink($keyFile);
+    }
+
+    private function seedTokensAndCode(
+        Repository $repo,
+        \RoundcubeMcp\Auth\Entities\Client $client,
+        string $userId,
+        string $accessId = 'at-1',
+        string $refreshId = 'rt-1',
+        string $codeId = 'code-1'
+    ): void {
+        $access = new \RoundcubeMcp\Auth\Entities\AccessToken();
+        $access->setIdentifier($accessId);
+        $access->setClient($client);
+        $access->setUserIdentifier($userId);
+        $access->setExpiryDateTime(new \DateTimeImmutable('+1 hour'));
+        $repo->persistNewAccessToken($access);
+
+        $refresh = new \RoundcubeMcp\Auth\Entities\RefreshToken();
+        $refresh->setIdentifier($refreshId);
+        $refresh->setAccessToken($access);
+        $refresh->setExpiryDateTime(new \DateTimeImmutable('+30 days'));
+        $repo->persistNewRefreshToken($refresh);
+
+        $code = new \RoundcubeMcp\Auth\Entities\AuthCode();
+        $code->setIdentifier($codeId);
+        $code->setClient($client);
+        $code->setUserIdentifier($userId);
+        $code->setRedirectUri('http://127.0.0.1/callback');
+        $code->setExpiryDateTime(new \DateTimeImmutable('+2 minutes'));
+        $repo->persistNewAuthCode($code);
     }
 }
