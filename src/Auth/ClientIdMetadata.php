@@ -176,19 +176,16 @@ final class ClientIdMetadata
     private static function isValidParsedRedirect(Uri $parsed): bool
     {
         $port = $parsed->getPort();
-        if (
-            $parsed->getFragment() !== null || $parsed->getUserInfo() !== null
-            || ($port !== null && ($port < 1 || $port > 65535))
-        ) {
-            return false;
-        }
+        $clean = $parsed->getFragment() === null && $parsed->getUserInfo() === null
+            && ($port === null || ($port >= 1 && $port <= 65535));
 
         $scheme = strtolower($parsed->getScheme() ?? '');
         $host = strtolower($parsed->getHost() ?? '');
 
         // RFC 8252 §7.3 loopback redirect with any port.
-        return ($scheme === 'https' && $host !== '')
-            || ($scheme === 'http' && in_array($host, ['127.0.0.1', '[::1]'], true));
+        return $clean
+            && (($scheme === 'https' && $host !== '')
+                || ($scheme === 'http' && in_array($host, ['127.0.0.1', '[::1]'], true)));
     }
 
     /**

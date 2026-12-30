@@ -84,9 +84,7 @@ final class FileCimdCache implements CimdCache
         try {
             $payload = json_decode($raw, true, 8, JSON_THROW_ON_ERROR);
         } catch (JsonException) {
-            @unlink($file);
-
-            return null;
+            $payload = null;
         }
 
         if (!self::isValidPayload($payload)) {
