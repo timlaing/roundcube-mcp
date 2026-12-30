@@ -89,11 +89,7 @@ final class FileCimdCache implements CimdCache
             return null;
         }
 
-        if (
-            !is_array($payload) || isset($payload[0])
-            || !isset($payload['expires']) || !is_int($payload['expires'])
-            || !isset($payload['entity']) || !is_array($payload['entity'])
-        ) {
+        if (!self::isValidPayload($payload)) {
             @unlink($file);
 
             return null;
@@ -101,6 +97,13 @@ final class FileCimdCache implements CimdCache
 
         /** @var array{expires: int, entity: array<string, mixed>} $payload */
         return $payload;
+    }
+
+    private static function isValidPayload(mixed $payload): bool
+    {
+        return is_array($payload) && !isset($payload[0])
+            && isset($payload['expires']) && is_int($payload['expires'])
+            && isset($payload['entity']) && is_array($payload['entity']);
     }
 
     private function path(string $key): string

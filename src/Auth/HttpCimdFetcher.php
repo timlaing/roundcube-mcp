@@ -19,15 +19,16 @@ final class HttpCimdFetcher implements CimdFetcher
 {
     private const MAX_BYTES = 5120;
     private const TIMEOUT_SECONDS = 3;
+    // Deny lists of non-public ranges; hardcoded IPs are intentional (SSRF protection).
     private const IPV4_DENY_CIDRS = [
-        '0.0.0.0/8', '10.0.0.0/8', '100.64.0.0/10', '127.0.0.0/8',
-        '169.254.0.0/16', '172.16.0.0/12', '192.0.0.0/24', '192.0.2.0/24',
-        '192.88.99.0/24', '192.168.0.0/16', '198.18.0.0/15', '198.51.100.0/24',
-        '203.0.113.0/24', '224.0.0.0/4', '240.0.0.0/4',
+        '0.0.0.0/8', '10.0.0.0/8', '100.64.0.0/10', '127.0.0.0/8', // NOSONAR
+        '169.254.0.0/16', '172.16.0.0/12', '192.0.0.0/24', '192.0.2.0/24', // NOSONAR
+        '192.88.99.0/24', '192.168.0.0/16', '198.18.0.0/15', '198.51.100.0/24', // NOSONAR
+        '203.0.113.0/24', '224.0.0.0/4', '240.0.0.0/4', // NOSONAR
     ];
     private const IPV6_DENY_CIDRS = [
-        '::/128', '::1/128', '::ffff:0:0/96', '64:ff9b::/96', '100::/64',
-        '2001::/32', '2001:db8::/32', '2002::/16', 'fc00::/7', 'fe80::/10', 'ff00::/8',
+        '::/128', '::1/128', '::ffff:0:0/96', '64:ff9b::/96', '100::/64', // NOSONAR
+        '2001::/32', '2001:db8::/32', '2002::/16', 'fc00::/7', 'fe80::/10', 'ff00::/8', // NOSONAR
     ];
 
     /** @var (callable(string): list<string>)|null */
@@ -73,19 +74,28 @@ final class HttpCimdFetcher implements CimdFetcher
         }
 
         $host = (string) parse_url($url, PHP_URL_HOST);
-        $resolver = $this->dnsResolver;
-        $ips = $resolver !== null ? $resolver($host) : $this->resolveHost($host);
+        $ips = $this->resolvedPublicIps($host);
         if ($ips === []) {
             return null;
         }
 
+        return str_contains($ips[0], ':') ? "[{$host}]:443:{$ips[0]}" : "{$host}:443:{$ips[0]}";
+    }
+
+    /**
+     * @return list<string> All resolved public IPs, or empty when any address is not public.
+     */
+    private function resolvedPublicIps(string $host): array
+    {
+        $resolver = $this->dnsResolver;
+        $ips = $resolver !== null ? $resolver($host) : $this->resolveHost($host);
         foreach ($ips as $ip) {
             if (!self::isPublicIp($ip)) {
-                return null;
+                return [];
             }
         }
 
-        return str_contains($ips[0], ':') ? "[{$host}]:443:{$ips[0]}" : "{$host}:443:{$ips[0]}";
+        return $ips;
     }
 
     /**
@@ -179,13 +189,12 @@ final class HttpCimdFetcher implements CimdFetcher
     private static function isValidMetadataHost(string $host): bool
     {
         $host = strtolower($host);
-        if ($host === '' || strlen($host) > 253 || str_ends_with($host, '.')) {
-            return false;
-        }
-
         // IP literals are not valid CIMD hosts; DNS resolution is mandatory so
         // the fetcher can validate and pin every resolved address.
-        if (filter_var($host, FILTER_VALIDATE_IP) !== false) {
+        if (
+            $host === '' || strlen($host) > 253 || str_ends_with($host, '.')
+            || filter_var($host, FILTER_VALIDATE_IP) !== false
+        ) {
             return false;
         }
 
@@ -273,16 +282,8 @@ final class HttpCimdFetcher implements CimdFetcher
      */
     public static function parseResponse(int $status, array $headers, string $body): ?array
     {
-        if ($status !== 200 || strlen($body) > self::MAX_BYTES) {
+        if ($status !== 200 || strlen($body) > self::MAX_BYTES || !self::isJsonContentType($headers)) {
             return null;
-        }
-
-        $contentType = strtolower(trim((string) ($headers['content-type'] ?? '')));
-        if ($contentType !== '') {
-            $mediaType = trim(explode(';', $contentType)[0]);
-            if ($mediaType !== 'application/json' && !str_ends_with($mediaType, '+json')) {
-                return null;
-            }
         }
 
         try {
@@ -294,6 +295,21 @@ final class HttpCimdFetcher implements CimdFetcher
         return is_array($decoded) && !array_is_list($decoded)
             ? ['document' => $decoded, 'maxAge' => self::cacheMaxAge($headers)]
             : null;
+    }
+
+    /**
+     * @param array<string, string> $headers
+     */
+    private static function isJsonContentType(array $headers): bool
+    {
+        $contentType = strtolower(trim((string) ($headers['content-type'] ?? '')));
+        if ($contentType === '') {
+            return true;
+        }
+
+        $mediaType = trim(explode(';', $contentType)[0]);
+
+        return $mediaType === 'application/json' || str_ends_with($mediaType, '+json');
     }
 
     /**
