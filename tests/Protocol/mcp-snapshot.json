@@ -1,0 +1,33 @@
+{
+  "protocolVersion": "2025-03-26",
+  "toolCount": 27,
+  "tools": [
+    "create_draft",
+    "create_folder",
+    "delete_contact",
+    "download_attachment",
+    "extract_attachment_text",
+    "forward_draft",
+    "get_contact",
+    "get_folder_status",
+    "get_message",
+    "get_thread",
+    "list_attachments",
+    "list_contacts",
+    "list_folders",
+    "list_identities",
+    "list_messages",
+    "move_folder",
+    "move_messages",
+    "rename_folder",
+    "reply_draft",
+    "roundcube_mcp_ping",
+    "save_contact",
+    "search_contacts",
+    "search_messages",
+    "send_draft",
+    "set_message_flags",
+    "trash_messages",
+    "update_draft"
+  ]
+}

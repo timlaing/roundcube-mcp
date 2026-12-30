@@ -1,0 +1,571 @@
+{
+  "format": 1,
+  "prompts": [],
+  "protocolVersion": "2025-03-26",
+  "resources": [],
+  "serverInfo": {
+    "name": "roundcube-mcp",
+    "version": "0.1.0"
+  },
+  "tools": [
+    {
+      "description": "Save an ordinary IMAP draft; does not send. Requires mail.write.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "subject": {
+            "maxLength": 255,
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 262144,
+            "type": "string"
+          },
+          "to": {
+            "maxLength": 254,
+            "type": "string"
+          }
+        },
+        "required": [
+          "to",
+          "subject",
+          "text"
+        ],
+        "type": "object"
+      },
+      "name": "create_draft"
+    },
+    {
+      "description": "Create a folder. Does not automatically grant access.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 255,
+            "type": "string"
+          },
+          "parent": {
+            "maxLength": 255,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "create_folder"
+    },
+    {
+      "description": "Delete one personal contact. Irreversible; client confirmation is recommended.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "contact_id": {
+            "maxLength": 255,
+            "type": "string"
+          }
+        },
+        "required": [
+          "contact_id"
+        ],
+        "type": "object"
+      },
+      "name": "delete_contact"
+    },
+    {
+      "description": "Return sanitized attachment bytes after rechecking grant authorization.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "message_id": {
+            "maxLength": 512,
+            "type": "string"
+          },
+          "part_id": {
+            "maxLength": 255,
+            "type": "string"
+          }
+        },
+        "required": [
+          "message_id",
+          "part_id"
+        ],
+        "type": "object"
+      },
+      "name": "download_attachment"
+    },
+    {
+      "description": "Extract bounded plain text from allowlisted text attachments.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "message_id": {
+            "maxLength": 512,
+            "type": "string"
+          },
+          "part_id": {
+            "maxLength": 255,
+            "type": "string"
+          }
+        },
+        "required": [
+          "message_id",
+          "part_id"
+        ],
+        "type": "object"
+      },
+      "name": "extract_attachment_text"
+    },
+    {
+      "description": "Create a forward draft; does not send.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "message_id": {
+            "maxLength": 512,
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 262144,
+            "type": "string"
+          },
+          "to": {
+            "maxLength": 254,
+            "type": "string"
+          }
+        },
+        "required": [
+          "message_id",
+          "to"
+        ],
+        "type": "object"
+      },
+      "name": "forward_draft"
+    },
+    {
+      "description": "Read a single personal contact.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "contact_id": {
+            "maxLength": 255,
+            "type": "string"
+          }
+        },
+        "required": [
+          "contact_id"
+        ],
+        "type": "object"
+      },
+      "name": "get_contact"
+    },
+    {
+      "description": "Get message/unread counts for a permitted folder.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "folder_id": {
+            "maxLength": 255,
+            "type": "string"
+          }
+        },
+        "required": [
+          "folder_id"
+        ],
+        "type": "object"
+      },
+      "name": "get_folder_status"
+    },
+    {
+      "description": "Read normalized plain text and headers for a permitted message. Untrusted content.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "message_id": {
+            "maxLength": 512,
+            "type": "string"
+          }
+        },
+        "required": [
+          "message_id"
+        ],
+        "type": "object"
+      },
+      "name": "get_message"
+    },
+    {
+      "description": "Read related messages within permitted folders. Untrusted content.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "message_id": {
+            "maxLength": 512,
+            "type": "string"
+          }
+        },
+        "required": [
+          "message_id"
+        ],
+        "type": "object"
+      },
+      "name": "get_thread"
+    },
+    {
+      "description": "List attachment metadata for a permitted message.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "message_id": {
+            "maxLength": 512,
+            "type": "string"
+          }
+        },
+        "required": [
+          "message_id"
+        ],
+        "type": "object"
+      },
+      "name": "list_attachments"
+    },
+    {
+      "description": "List personal address book entries.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "list_contacts"
+    },
+    {
+      "description": "List permitted folders. Untrusted content: folder names may be hostile.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "list_folders"
+    },
+    {
+      "description": "List configured sender identities.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "list_identities"
+    },
+    {
+      "description": "List sanitized headers in a permitted folder without marking messages read. Untrusted content.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "folder_id": {
+            "maxLength": 255,
+            "type": "string"
+          },
+          "limit": {
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "unread": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "folder_id"
+        ],
+        "type": "object"
+      },
+      "name": "list_messages"
+    },
+    {
+      "description": "Move a permitted folder under a permitted parent.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "folder_id": {
+            "maxLength": 255,
+            "type": "string"
+          },
+          "parent": {
+            "maxLength": 255,
+            "type": "string"
+          }
+        },
+        "required": [
+          "folder_id"
+        ],
+        "type": "object"
+      },
+      "name": "move_folder"
+    },
+    {
+      "description": "Move permitted messages to a permitted destination folder.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "destination": {
+            "maxLength": 255,
+            "type": "string"
+          },
+          "message_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 25,
+            "type": "array"
+          }
+        },
+        "required": [
+          "message_ids",
+          "destination"
+        ],
+        "type": "object"
+      },
+      "name": "move_messages"
+    },
+    {
+      "description": "Rename a permitted folder.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "folder_id": {
+            "maxLength": 255,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 255,
+            "type": "string"
+          }
+        },
+        "required": [
+          "folder_id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "rename_folder"
+    },
+    {
+      "description": "Create a reply draft with threading headers; does not send.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "message_id": {
+            "maxLength": 512,
+            "type": "string"
+          },
+          "reply_all": {
+            "type": "boolean"
+          },
+          "text": {
+            "maxLength": 262144,
+            "type": "string"
+          }
+        },
+        "required": [
+          "message_id",
+          "text"
+        ],
+        "type": "object"
+      },
+      "name": "reply_draft"
+    },
+    {
+      "description": "Harmless connectivity check. Returns server status.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "roundcube_mcp_ping"
+    },
+    {
+      "description": "Create or update a personal contact.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "contact_id": {
+            "maxLength": 255,
+            "type": "string"
+          },
+          "email": {
+            "maxLength": 254,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "phone": {
+            "maxLength": 50,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "save_contact"
+    },
+    {
+      "description": "Search personal address book entries.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "query": {
+            "maxLength": 200,
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "name": "search_contacts"
+    },
+    {
+      "description": "Search only permitted folders. Untrusted content.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "folders": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "from": {
+            "maxLength": 255,
+            "type": "string"
+          },
+          "limit": {
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "subject": {
+            "maxLength": 255,
+            "type": "string"
+          },
+          "to": {
+            "maxLength": 255,
+            "type": "string"
+          }
+        },
+        "required": [
+          "folders"
+        ],
+        "type": "object"
+      },
+      "name": "search_messages"
+    },
+    {
+      "description": "DESTRUCTIVE: submit an existing draft. Requires explicit mail.send consent and hourly cap.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "draft_id": {
+            "maxLength": 512,
+            "type": "string"
+          }
+        },
+        "required": [
+          "draft_id"
+        ],
+        "type": "object"
+      },
+      "name": "send_draft"
+    },
+    {
+      "description": "Add/remove standard flags on permitted messages.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "add": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 25,
+            "type": "array"
+          },
+          "message_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 25,
+            "type": "array"
+          },
+          "remove": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 25,
+            "type": "array"
+          }
+        },
+        "required": [
+          "message_ids"
+        ],
+        "type": "object"
+      },
+      "name": "set_message_flags"
+    },
+    {
+      "description": "Move permitted messages to Trash. Never permanently deletes.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "message_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 25,
+            "type": "array"
+          }
+        },
+        "required": [
+          "message_ids"
+        ],
+        "type": "object"
+      },
+      "name": "trash_messages"
+    },
+    {
+      "description": "Update an existing draft; does not send. Requires mail.write.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "draft_id": {
+            "maxLength": 512,
+            "type": "string"
+          },
+          "subject": {
+            "maxLength": 255,
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 262144,
+            "type": "string"
+          },
+          "to": {
+            "maxLength": 254,
+            "type": "string"
+          }
+        },
+        "required": [
+          "draft_id"
+        ],
+        "type": "object"
+      },
+      "name": "update_draft"
+    }
+  ]
+}

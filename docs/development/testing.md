@@ -17,14 +17,15 @@ scripts/check.sh       # PHP syntax, manifest, PHPStan, PHPCS, PHPUnit
 
 `CI / gate` is the single required check on `main`; it aggregates:
 
-| Job             | What it proves                                                                                                   |
-| --------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `php-syntax`    | `php -l` on every authored file, JSON manifest validity                                                          |
-| `composer`      | `composer validate --strict`, install, `composer audit`                                                          |
-| `quality`       | PHPCS and PHPStan level 8 on the minimum PHP 8.2                                                                 |
-| `phpunit`       | Unit tests with pcov coverage output                                                                             |
-| `config-checks` | yamllint, markdownlint-cli2, actionlint, shellcheck                                                              |
-| `integration`   | `scripts/test-integration.sh`: synthetic Roundcube + IMAP + SMTP sink stack boots, seeds and passes smoke checks |
+| Job             | What it proves                                                                                                       |
+| --------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `php-syntax`    | `php -l` on every authored file, JSON manifest validity                                                              |
+| `composer`      | `composer validate --strict`, install, `composer audit`                                                              |
+| `quality`       | PHPCS and PHPStan level 8 on the minimum PHP 8.2                                                                     |
+| `phpunit`       | Unit tests with pcov coverage output                                                                                 |
+| `config-checks` | yamllint, markdownlint-cli2, actionlint, shellcheck                                                                  |
+| `integration`   | `scripts/test-integration.sh` and `scripts/test-mcp.sh`: synthetic stacks, smoke checks, authenticated HTTP MCP flow |
+| `protocol`      | `scripts/test-protocol.sh`: MCPJam protocol conformance plus mcp-testbench schema lint and breaking-change checks    |
 
 Separate workflows: `Security` (gitleaks secret scan), `Dependency review`
 on PRs, `Code quality` (Codecov upload and SonarQube Cloud scan), `Docs`,
@@ -77,3 +78,19 @@ scripts/test-mcp.sh
 This is the mandatory authenticated integration path in the `integration` CI job
 alongside `scripts/test-integration.sh`. Keep credentials out of stdout and
 artifacts; the runner uses unconditional volume teardown on exit.
+
+## Protocol conformance
+
+`scripts/test-protocol.sh` boots the same synthetic authenticated stack, obtains
+an ephemeral synthetic bearer token, and runs:
+
+- `@mcpjam/cli@7.5.0` protocol suite (`--suite protocol`,
+  `--protocol-version 2025-11-25`, `--fixture-tool roundcube_mcp_ping`,
+  `--reporter junit-xml`), with telemetry and cloud upload disabled.
+- `mcp-testbench` 0.4.0 schema lint and breaking-change checks against
+  `tests/Protocol/baseline.json`.
+
+Reports are written to `tests/Protocol/reports/` (JUnit XML plus stderr).
+Baseline files (`mcp-snapshot.json`, `baseline.json`) change only through an
+explicit, reviewed update. mcp-testbench warnings are non-blocking initially;
+lint errors and incompatible schema changes fail the check.
