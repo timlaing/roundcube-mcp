@@ -12,14 +12,23 @@ use JsonException;
  * HTTPS on port 443 only, no redirects, TLS verification enforced, <= 5 KiB,
  * <= 3s timeout, public resolved IPs only (pinned to prevent DNS rebinding),
  * and no requests to any URI other than the client_id itself.
- */
-/**
+ *
  * @phpstan-type CimdResponse array{status: int, headers: array<string, string>, body: string}
  */
 final class HttpCimdFetcher implements CimdFetcher
 {
     private const MAX_BYTES = 5120;
     private const TIMEOUT_SECONDS = 3;
+    private const IPV4_DENY_CIDRS = [
+        '0.0.0.0/8', '10.0.0.0/8', '100.64.0.0/10', '127.0.0.0/8',
+        '169.254.0.0/16', '172.16.0.0/12', '192.0.0.0/24', '192.0.2.0/24',
+        '192.88.99.0/24', '192.168.0.0/16', '198.18.0.0/15', '198.51.100.0/24',
+        '203.0.113.0/24', '224.0.0.0/4', '240.0.0.0/4',
+    ];
+    private const IPV6_DENY_CIDRS = [
+        '::/128', '::1/128', '::ffff:0:0/96', '64:ff9b::/96', '100::/64',
+        '2001::/32', '2001:db8::/32', '2002::/16', 'fc00::/7', 'fe80::/10', 'ff00::/8',
+    ];
 
     /** @var (callable(string): list<string>)|null */
     private $dnsResolver;
@@ -39,6 +48,26 @@ final class HttpCimdFetcher implements CimdFetcher
 
     public function fetch(string $url): ?array
     {
+        $pinned = $this->publicPinnedIp($url);
+        if ($pinned === null) {
+            return null;
+        }
+
+        $transport = $this->transport;
+        $response = $transport !== null
+            ? $transport($url, $pinned)
+            : $this->curlRequest($url, $pinned);
+
+        return $response === null
+            ? null
+            : self::parseResponse($response['status'], $response['headers'], $response['body']);
+    }
+
+    /**
+     * Resolve the host and return the cURL pin entry, or null if any address is not public.
+     */
+    private function publicPinnedIp(string $url): ?string
+    {
         if (!self::isValidMetadataUrl($url)) {
             return null;
         }
@@ -46,7 +75,6 @@ final class HttpCimdFetcher implements CimdFetcher
         $host = (string) parse_url($url, PHP_URL_HOST);
         $resolver = $this->dnsResolver;
         $ips = $resolver !== null ? $resolver($host) : $this->resolveHost($host);
-
         if ($ips === []) {
             return null;
         }
@@ -57,15 +85,7 @@ final class HttpCimdFetcher implements CimdFetcher
             }
         }
 
-        $pinned = str_contains($ips[0], ':') ? "[{$host}]:443:{$ips[0]}" : "{$host}:443:{$ips[0]}";
-        $transport = $this->transport;
-        $response = $transport !== null
-            ? $transport($url, $pinned)
-            : $this->curlRequest($url, $pinned);
-
-        return $response === null
-            ? null
-            : self::parseResponse($response['status'], $response['headers'], $response['body']);
+        return str_contains($ips[0], ':') ? "[{$host}]:443:{$ips[0]}" : "{$host}:443:{$ips[0]}";
     }
 
     /**
@@ -152,16 +172,14 @@ final class HttpCimdFetcher implements CimdFetcher
             return false;
         }
 
-        $host = strtolower((string) ($parts['host'] ?? ''));
-        if ($host === '' || strlen($host) > 253 || str_ends_with($host, '.')) {
-            return false;
-        }
+        return self::isValidMetadataHost((string) ($parts['host'] ?? ''))
+            && self::isValidMetadataPath((string) ($parts['path'] ?? ''));
+    }
 
-        $path = $parts['path'] ?? '';
-        if (
-            !str_starts_with($path, '/') || $path === '/'
-            || str_contains($path, '//') || str_contains($path, '..')
-        ) {
+    private static function isValidMetadataHost(string $host): bool
+    {
+        $host = strtolower($host);
+        if ($host === '' || strlen($host) > 253 || str_ends_with($host, '.')) {
             return false;
         }
 
@@ -171,17 +189,17 @@ final class HttpCimdFetcher implements CimdFetcher
             return false;
         }
 
-        if (
-            $host === 'localhost' || str_ends_with($host, '.localhost')
-            || str_ends_with($host, '.local') || str_ends_with($host, '.internal')
-        ) {
-            return false;
-        }
+        $internal = $host === 'localhost' || str_ends_with($host, '.localhost')
+            || str_ends_with($host, '.local') || str_ends_with($host, '.internal');
 
-        return preg_match(
-            '/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/',
-            $host
-        ) === 1;
+        return !$internal
+            && preg_match('/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/', $host) === 1;
+    }
+
+    private static function isValidMetadataPath(string $path): bool
+    {
+        return str_starts_with($path, '/') && $path !== '/'
+            && !str_contains($path, '//') && !str_contains($path, '..');
     }
 
     /**
@@ -189,68 +207,64 @@ final class HttpCimdFetcher implements CimdFetcher
      */
     public static function isPublicIp(string $ip): bool
     {
-        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
-            return false;
-        }
-
         $packed = @inet_pton($ip);
         if ($packed === false) {
             return false;
         }
 
         if (strlen($packed) === 4) {
-            $a = ord($packed[0]);
-            $b = ord($packed[1]);
-            $c = ord($packed[2]);
+            return self::isPublicIpv4($ip);
+        }
 
-            // 224/4 multicast + 240/4 reserved, 100.64/10 CGNAT,
-            // 192.0.0/24, 192.0.2/24, 192.88.99/24, 198.18/15,
-            // 198.51.100/24, 203.0.113/24.
-            if (
-                $a >= 224
-                || ($a === 100 && $b >= 64 && $b <= 127)
-                || ($a === 192 && $b === 0 && $c === 0)
-                || ($a === 192 && $b === 0 && $c === 2)
-                || ($a === 192 && $b === 88 && $c === 99)
-                || ($a === 198 && ($b === 18 || $b === 19))
-                || ($a === 198 && $b === 51 && $c === 100)
-                || ($a === 203 && $b === 0 && $c === 113)
-            ) {
-                return false;
+        return strlen($packed) === 16 && self::isPublicIpv6($ip);
+    }
+
+    private static function isPublicIpv4(string $ip): bool
+    {
+        return filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false
+            && !self::matchesAnyCidr($ip, self::IPV4_DENY_CIDRS);
+    }
+
+    private static function isPublicIpv6(string $ip): bool
+    {
+        return filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false
+            && !self::matchesAnyCidr($ip, self::IPV6_DENY_CIDRS);
+    }
+
+    /**
+     * @param list<string> $cidrs
+     */
+    private static function matchesAnyCidr(string $ip, array $cidrs): bool
+    {
+        foreach ($cidrs as $cidr) {
+            if (self::matchesCidr($ip, $cidr)) {
+                return true;
             }
-
-            return true;
         }
 
-        if (strlen($packed) !== 16) {
+        return false;
+    }
+
+    private static function matchesCidr(string $ip, string $cidr): bool
+    {
+        [$network, $prefix] = explode('/', $cidr);
+        $packed = @inet_pton($ip);
+        $subnet = @inet_pton($network);
+        if ($packed === false || $subnet === false || strlen($packed) !== strlen($subnet)) {
             return false;
         }
 
-        $a = ord($packed[0]);
-        $b = ord($packed[1]);
-        $c = ord($packed[2]);
-        $d = ord($packed[3]);
-
-        // ff00::/8 multicast, ::ffff:0:0/96 (IPv4-mapped), 64:ff9b::/96 (NAT64),
-        // 100::/64 (discard),
-        // 2001::/32 (Teredo), 2001:db8::/32 (docs), 2002::/16 (6to4).
-        if (
-            $a >= 0xff
-            || (
-                $a === 0 && $b === 0 && $c === 0 && $d === 0
-                && substr($packed, 4, 6) === str_repeat("\0", 6)
-                && ord($packed[10]) === 0xff && ord($packed[11]) === 0xff
-            )
-            || ($a === 0x00 && $b === 0x64 && $c === 0xff && $d === 0x9b)
-            || ($a === 0x01 && $b === 0x00 && substr($packed, 2, 6) === str_repeat("\0", 6))
-            || ($a === 0x20 && $b === 0x01 && $c === 0x00 && $d === 0x00)
-            || ($a === 0x20 && $b === 0x01 && $c === 0x0d && $d === 0xb8)
-            || ($a === 0x20 && $b === 0x02)
-        ) {
+        $bits = (int) $prefix;
+        $fullBytes = intdiv($bits, 8);
+        if (substr($packed, 0, $fullBytes) !== substr($subnet, 0, $fullBytes)) {
             return false;
         }
 
-        return true;
+        $remaining = $bits % 8;
+        $mask = (0xff << (8 - $remaining)) & 0xff;
+
+        return $remaining === 0
+            || (ord($packed[$fullBytes]) & $mask) === (ord($subnet[$fullBytes]) & $mask);
     }
 
     /**
@@ -277,11 +291,9 @@ final class HttpCimdFetcher implements CimdFetcher
             return null;
         }
 
-        if (!is_array($decoded) || array_is_list($decoded)) {
-            return null;
-        }
-
-        return ['document' => $decoded, 'maxAge' => self::cacheMaxAge($headers)];
+        return is_array($decoded) && !array_is_list($decoded)
+            ? ['document' => $decoded, 'maxAge' => self::cacheMaxAge($headers)]
+            : null;
     }
 
     /**
@@ -289,17 +301,25 @@ final class HttpCimdFetcher implements CimdFetcher
      */
     private static function cacheMaxAge(array $headers): int
     {
-        $cacheControl = strtolower((string) ($headers['cache-control'] ?? ''));
-        if (preg_match('/\b(?:no-store|no-cache|private)\b/', $cacheControl) === 1) {
-            return 0;
-        }
-        if (preg_match('/\bmax-age\s*=\s*(\d+)/', $cacheControl, $matches) === 1) {
-            return (int) $matches[1];
+        $control = self::cacheControlMaxAge(strtolower((string) ($headers['cache-control'] ?? '')));
+        if ($control !== null) {
+            return $control;
         }
 
         $expires = isset($headers['expires']) ? strtotime($headers['expires']) : false;
 
         return $expires === false ? 0 : max(0, $expires - time());
+    }
+
+    private static function cacheControlMaxAge(string $cacheControl): ?int
+    {
+        if (preg_match('/\b(?:no-store|no-cache|private)\b/', $cacheControl) === 1) {
+            return 0;
+        }
+
+        return preg_match('/\bmax-age\s*=\s*(\d+)/', $cacheControl, $matches) === 1
+            ? (int) $matches[1]
+            : null;
     }
 
     /**

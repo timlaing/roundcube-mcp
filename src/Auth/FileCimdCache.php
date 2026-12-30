@@ -26,39 +26,9 @@ final class FileCimdCache implements CimdCache
             return null;
         }
 
-        $raw = @file_get_contents($file);
-        if (!is_string($raw)) {
-            return null;
-        }
+        $payload = $this->readPayload($file);
 
-        try {
-            $payload = json_decode($raw, true, 8, JSON_THROW_ON_ERROR);
-        } catch (JsonException) {
-            @unlink($file);
-
-            return null;
-        }
-
-        if (
-            !is_array($payload) || isset($payload[0])
-            || !isset($payload['expires']) || !is_int($payload['expires'])
-            || !isset($payload['entity']) || !is_array($payload['entity'])
-        ) {
-            @unlink($file);
-
-            return null;
-        }
-
-        if ($payload['expires'] <= time()) {
-            @unlink($file);
-
-            return null;
-        }
-
-        /** @var array<string, mixed> $entity */
-        $entity = $payload['entity'];
-
-        return $entity;
+        return $payload === null ? null : $payload['entity'];
     }
 
     public function set(string $key, array $entity, int $ttl): void
@@ -82,6 +52,57 @@ final class FileCimdCache implements CimdCache
         }
     }
 
+    /**
+     * @return array{expires: int, entity: array<string, mixed>}|null
+     */
+    private function readPayload(string $file): ?array
+    {
+        $payload = $this->decodePayload($file);
+        if ($payload === null) {
+            return null;
+        }
+
+        if ($payload['expires'] <= time()) {
+            @unlink($file);
+
+            return null;
+        }
+
+        return $payload;
+    }
+
+    /**
+     * @return array{expires: int, entity: array<string, mixed>}|null
+     */
+    private function decodePayload(string $file): ?array
+    {
+        $raw = @file_get_contents($file);
+        if (!is_string($raw)) {
+            return null;
+        }
+
+        try {
+            $payload = json_decode($raw, true, 8, JSON_THROW_ON_ERROR);
+        } catch (JsonException) {
+            @unlink($file);
+
+            return null;
+        }
+
+        if (
+            !is_array($payload) || isset($payload[0])
+            || !isset($payload['expires']) || !is_int($payload['expires'])
+            || !isset($payload['entity']) || !is_array($payload['entity'])
+        ) {
+            @unlink($file);
+
+            return null;
+        }
+
+        /** @var array{expires: int, entity: array<string, mixed>} $payload */
+        return $payload;
+    }
+
     private function path(string $key): string
     {
         return $this->directory . '/' . hash('sha256', $key) . '.json';
@@ -94,18 +115,11 @@ final class FileCimdCache implements CimdCache
         }
 
         if (is_dir($this->directory)) {
-            if (!is_writable($this->directory)) {
-                return false;
-            }
             $mode = @fileperms($this->directory);
 
-            return $mode !== false && ($mode & 0777) === 0700;
+            return $mode !== false && ($mode & 0777) === 0700 && is_writable($this->directory);
         }
 
-        if (!@mkdir($this->directory, 0700, true) && !is_dir($this->directory)) {
-            return false;
-        }
-
-        return @chmod($this->directory, 0700);
+        return @mkdir($this->directory, 0700, true) && @chmod($this->directory, 0700);
     }
 }

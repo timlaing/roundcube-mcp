@@ -39,6 +39,16 @@ final class ClientIdMetadata
             return $this->clientFromEntity($cached);
         }
 
+        $entity = $this->fetchAndValidate($clientId, $cacheKey);
+
+        return $entity === null ? null : $this->clientFromEntity($entity);
+    }
+
+    /**
+     * @return array{identifier: string, name: string, redirectUris: list<string>, grantTypes: list<string>}|null
+     */
+    private function fetchAndValidate(string $clientId, string $cacheKey): ?array
+    {
         $fetched = $this->fetcher->fetch($clientId);
         if ($fetched === null || !is_array($fetched['document'] ?? null)) {
             return null;
@@ -51,16 +61,12 @@ final class ClientIdMetadata
             return null;
         }
 
-        $ttl = $this->config->cimdCacheTtl();
-        $maxAge = $fetched['maxAge'] ?? null;
-        if (is_int($maxAge)) {
-            $ttl = min($ttl, $maxAge);
-        }
+        $ttl = min($this->config->cimdCacheTtl(), $fetched['maxAge'] ?? PHP_INT_MAX);
         if ($ttl > 0) {
             $this->cache->set($cacheKey, $entity, $ttl);
         }
 
-        return $this->clientFromEntity($entity);
+        return $entity;
     }
 
     /**
@@ -69,10 +75,34 @@ final class ClientIdMetadata
      */
     private function validate(string $clientId, array $document): ?array
     {
-        if (($document['client_id'] ?? null) !== $clientId) {
+        $name = self::validatedName($document);
+        if (($document['client_id'] ?? null) !== $clientId || $name === null) {
             return null;
         }
 
+        $redirectUris = self::validatedRedirectUris($document['redirect_uris'] ?? null);
+        $grantTypes = self::validatedGrantTypes($document['grant_types'] ?? null);
+        if (
+            $redirectUris === null || $grantTypes === null
+            || ($document['response_types'] ?? null) !== ['code']
+            || ($document['token_endpoint_auth_method'] ?? null) !== 'none'
+        ) {
+            return null;
+        }
+
+        return [
+            'identifier' => $clientId,
+            'name' => $name,
+            'redirectUris' => $redirectUris,
+            'grantTypes' => $grantTypes,
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $document
+     */
+    private static function validatedName(array $document): ?string
+    {
         $name = $document['client_name'] ?? null;
         if (
             !is_string($name) || trim($name) === '' || strlen($name) > 255
@@ -80,50 +110,52 @@ final class ClientIdMetadata
         ) {
             return null;
         }
-        $name = trim($name);
 
-        $redirectUris = $document['redirect_uris'] ?? null;
+        return trim($name);
+    }
+
+    /**
+     * @return list<string>|null
+     */
+    private static function validatedRedirectUris(mixed $uris): ?array
+    {
         if (
-            !is_array($redirectUris) || !array_is_list($redirectUris)
-            || $redirectUris === [] || count($redirectUris) > self::MAX_REDIRECT_URIS
+            !is_array($uris) || !array_is_list($uris)
+            || $uris === [] || count($uris) > self::MAX_REDIRECT_URIS
         ) {
             return null;
         }
 
-        $validRedirects = [];
-        foreach ($redirectUris as $uri) {
+        $valid = [];
+        foreach ($uris as $uri) {
             if (!is_string($uri) || !self::isValidRedirectUri($uri)) {
                 return null;
             }
-            $validRedirects[] = $uri;
+            $valid[] = $uri;
         }
 
-        $grantTypes = $document['grant_types'] ?? null;
+        return $valid;
+    }
+
+    /**
+     * @return list<string>|null
+     */
+    private static function validatedGrantTypes(mixed $grants): ?array
+    {
         if (
-            !is_array($grantTypes) || !array_is_list($grantTypes) || $grantTypes === []
-            || !in_array('authorization_code', $grantTypes, true)
+            !is_array($grants) || !array_is_list($grants) || $grants === []
+            || !in_array('authorization_code', $grants, true)
         ) {
             return null;
         }
-        foreach ($grantTypes as $grantType) {
+
+        foreach ($grants as $grantType) {
             if (!is_string($grantType) || !in_array($grantType, self::ALLOWED_GRANT_TYPES, true)) {
                 return null;
             }
         }
 
-        if (($document['response_types'] ?? null) !== ['code']) {
-            return null;
-        }
-        if (($document['token_endpoint_auth_method'] ?? null) !== 'none') {
-            return null;
-        }
-
-        return [
-            'identifier' => $clientId,
-            'name' => $name,
-            'redirectUris' => $validRedirects,
-            'grantTypes' => $grantTypes,
-        ];
+        return $grants;
     }
 
     private static function isValidRedirectUri(string $uri): bool
@@ -138,18 +170,24 @@ final class ClientIdMetadata
             return false;
         }
 
-        $scheme = strtolower($parsed->getScheme() ?? '');
-        $host = strtolower($parsed->getHost() ?? '');
-        $port = $parsed->getPort();
+        return self::isValidParsedRedirect($parsed);
+    }
+
+    private static function isValidParsedRedirect(Uri $parsed): bool
+    {
         if ($parsed->getFragment() !== null || $parsed->getUserInfo() !== null) {
             return false;
         }
+
+        $port = $parsed->getPort();
         if ($port !== null && ($port < 1 || $port > 65535)) {
             return false;
         }
 
-        if ($scheme === 'https' && $host !== '') {
-            return true;
+        $scheme = strtolower($parsed->getScheme() ?? '');
+        $host = strtolower($parsed->getHost() ?? '');
+        if ($scheme === 'https') {
+            return $host !== '';
         }
 
         // RFC 8252 §7.3 loopback redirect with any port.

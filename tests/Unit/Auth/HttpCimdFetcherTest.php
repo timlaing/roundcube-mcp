@@ -153,7 +153,7 @@ final class HttpCimdFetcherTest extends TestCase
         $chunk = str_repeat('a', 4000);
         self::assertSame(4000, $write(null, $chunk));
         self::assertSame(0, $write(null, str_repeat('b', 2000)));
-        self::assertSame($chunk, $body);
+        self::assertSame(str_repeat('a', 4000), $body);
     }
 
     public function testResponseHardening(): void
