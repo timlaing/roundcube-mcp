@@ -33,6 +33,9 @@ of IMAP/SMTP hosts, TLS, database DSN, address books and login/MFA settings.
 | `roundcube_mcp_audit_retention_days`       | `90`                     | Activity retention                         |
 | `roundcube_mcp_trusted_proxies`            | empty                    | Explicit allowlist only                    |
 
-Invalid or missing critical settings fail closed. Secrets come from the
-environment or a permission-restricted file outside the web root, never from
-the committed sample.
+`roundcube_mcp_public_base_url` must be a valid HTTPS origin with an optional
+path. It determines the RFC 9728 protected-resource metadata URL, the RFC 8414
+issuer and well-known authorization-server URL, and the `resource_metadata`
+value in 401 `WWW-Authenticate` challenges. Invalid or missing values fail
+closed. Secrets come from the environment or a permission-restricted file
+outside the web root, never from the committed sample.

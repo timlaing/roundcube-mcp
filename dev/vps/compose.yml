@@ -7,6 +7,8 @@ services:
     volumes:
       - ../..:/var/www/roundcube/plugins/roundcube_mcp
       - vps-db:/var/roundcube/db
+    environment:
+      VPS_HTTP_PORT: "${VPS_HTTP_PORT:-8180}"
     ports:
       - "${VPS_HTTP_PORT:-8180}:80"
     depends_on:

@@ -65,6 +65,9 @@ final class Config // NOSONAR - single flat settings accessor for a small plugin
 
     /**
      * Required HTTPS base URL for OAuth. Empty means "not configured".
+     *
+     * Only an HTTPS origin with an optional path is accepted; userinfo, query,
+     * fragment and malformed hosts fail closed so discovery URLs stay safe.
      */
     public function publicBaseUrl(): string
     {
@@ -78,6 +81,22 @@ final class Config // NOSONAR - single flat settings accessor for a small plugin
 
         if ($value === '' || !str_starts_with($value, 'https://')) {
             return '';
+        }
+
+        $parts = parse_url($value);
+        if (!is_array($parts)) {
+            return '';
+        }
+
+        $host = (string) ($parts['host'] ?? '');
+        if ($host === '' || preg_match('/^[a-zA-Z0-9.:\-\[\]]+$/', $host) !== 1) {
+            return '';
+        }
+
+        foreach (['user', 'pass', 'query', 'fragment'] as $forbidden) {
+            if (isset($parts[$forbidden])) {
+                return '';
+            }
         }
 
         return $value;

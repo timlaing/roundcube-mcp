@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Nyholm\Psr7\Factory\Psr17Factory;
 use Nyholm\Psr7\Response;
 use RoundcubeMcp\Auth\Authorization;
+use RoundcubeMcp\Auth\DiscoveryMetadata;
 use RoundcubeMcp\Config;
 use RoundcubeMcp\Mcp\Server as McpServer;
 use RoundcubeMcp\Storage\Repository;
@@ -70,11 +71,34 @@ if (!$config->enabled()) {
 $repository = new Repository();
 (new \RoundcubeMcp\Storage\Migrations(__DIR__ . '/SQL'))->ensureSchema();
 $authorization = new Authorization($repository, $config);
+$discovery = new DiscoveryMetadata($config);
 
 $route = $_GET['route'] ?? ($_SERVER['PATH_INFO'] ?? '/');
 $route = is_string($route) ? trim($route, '/') : '';
 if ($route === '') {
     $route = 'mcp';
+}
+
+// Standard well-known URLs are mapped to mcp.php by the Roundcube Apache vhost
+// using well_known_path; PATH_INFO is accepted for servers passing it through.
+$wellKnownQuery = $_GET;
+$wellKnownRaw = $wellKnownQuery['well_known_path'] ?? null;
+unset($wellKnownQuery['well_known_path']);
+$wellKnownPath = '';
+if (is_string($wellKnownRaw) && $wellKnownRaw !== '') {
+    $wellKnownPath = '/' . ltrim($wellKnownRaw, '/');
+    $query = http_build_query($wellKnownQuery);
+    if ($query !== '') {
+        $wellKnownPath .= '?' . $query;
+    }
+} elseif (is_string($_SERVER['PATH_INFO'] ?? null)) {
+    $info = '/' . ltrim((string) $_SERVER['PATH_INFO'], '/');
+    if (str_starts_with($info, DiscoveryMetadata::PROTECTED_RESOURCE_WELL_KNOWN)
+        || str_starts_with($info, DiscoveryMetadata::AUTHORIZATION_SERVER_WELL_KNOWN)
+    ) {
+        $query = is_string($_SERVER['QUERY_STRING'] ?? null) ? (string) $_SERVER['QUERY_STRING'] : '';
+        $wellKnownPath = $info . ($query !== '' ? '?' . $query : '');
+    }
 }
 
 $base = $config->publicBaseUrl();
@@ -122,6 +146,35 @@ $respond = static function (Response $response): void {
     echo $response->getBody()->getContents();
     exit;
 };
+
+if ($wellKnownPath !== '') {
+    $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+    if ($method !== 'GET' && $method !== 'HEAD') {
+        http_response_code(405);
+        echo json_encode(['error' => 'method_not_allowed']);
+        exit;
+    }
+
+    $resources = $discovery->protectedResourceWellKnownPaths();
+    if (isset($resources[$wellKnownPath])) {
+        $respond(new Response(
+            200,
+            ['Content-Type' => JSON_CONTENT_TYPE],
+            json_encode($discovery->protectedResourceMetadata($wellKnownPath))
+        ));
+    }
+
+    $wellKnownNoQuery = explode('?', $wellKnownPath, 2)[0];
+    if (in_array($wellKnownNoQuery, $discovery->authorizationServerWellKnownPaths(), true)) {
+        $respond(new Response(
+            200,
+            ['Content-Type' => JSON_CONTENT_TYPE],
+            json_encode($discovery->authorizationServerMetadata())
+        ));
+    }
+
+    $respond(new Response(404, ['Content-Type' => JSON_CONTENT_TYPE], json_encode(['error' => 'not_found'])));
+}
 
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 $postRoutes = ['token', 'oauth/token', 'revoke', 'oauth/revoke'];
@@ -268,35 +321,20 @@ try {
 
         case '.well-known/oauth-authorization-server':
         case 'oauth-authorization-server':
-            $meta = [
-                'issuer' => $base,
-                'authorization_endpoint' => $base . '/mcp.php?route=authorize',
-                'token_endpoint' => $base . '/mcp.php?route=token',
-                'revocation_endpoint' => $base . '/mcp.php?route=revoke',
-                'response_types_supported' => ['code'],
-                'grant_types_supported' => ['authorization_code', 'refresh_token'],
-                'code_challenge_methods_supported' => ['S256'],
-                'token_endpoint_auth_methods_supported' => ['none', 'client_secret_basic'],
-                'scopes_supported' => [
-                    'mail.read', 'folders.read', 'mail.write', 'mail.send',
-                    'folders.write', 'contacts.read', 'contacts.write',
-                ],
-            ];
-            $respond(new Response(200, ['Content-Type' => JSON_CONTENT_TYPE], json_encode($meta)));
+            $respond(new Response(
+                200,
+                ['Content-Type' => JSON_CONTENT_TYPE],
+                json_encode($discovery->authorizationServerMetadata())
+            ));
             break;
 
         case '.well-known/oauth-protected-resource':
         case 'oauth-protected-resource':
-            $meta = [
-                'resource' => $base . '/mcp.php?route=mcp',
-                'authorization_servers' => [$base],
-                'scopes_supported' => [
-                    'mail.read', 'folders.read', 'mail.write', 'mail.send',
-                    'folders.write', 'contacts.read', 'contacts.write',
-                ],
-                'bearer_methods_supported' => ['header'],
-            ];
-            $respond(new Response(200, ['Content-Type' => JSON_CONTENT_TYPE], json_encode($meta)));
+            $respond(new Response(
+                200,
+                ['Content-Type' => JSON_CONTENT_TYPE],
+                json_encode($discovery->protectedResourceMetadata())
+            ));
             break;
 
         case 'mcp':
@@ -309,6 +347,12 @@ try {
                 $userId = is_string($userId) ? $userId : null;
             } catch (\League\OAuth2\Server\Exception\OAuthServerException $e) {
                 $response = $e->generateHttpResponse(new Response());
+                if ($response->getStatusCode() === 401) {
+                    $challenge = $discovery->challengeHeader();
+                    if ($challenge !== '') {
+                        $response = $response->withAddedHeader('WWW-Authenticate', $challenge);
+                    }
+                }
                 $respond($response);
                 break;
             }

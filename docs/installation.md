@@ -48,9 +48,21 @@ that includes the fix.
    `roundcube_mcp_oauth_key_dir` and `roundcube_mcp_credential_key_file`.
 5. Add `roundcube_mcp` to `$config['plugins']` in Roundcube's config.
 6. On Apache with `mod_php`, enable `CGIPassAuth On` for the Roundcube directory
-   so the `Authorization: Bearer ...` header reaches PHP. The bundled
-   `.htaccess` denies direct access to all plugin files except `mcp.php` and
-   static skin assets; for Nginx, add equivalent deny rules.
+   so the `Authorization: Bearer ...` header reaches PHP. Include the bundled
+   discovery rewrite rules in the existing Roundcube virtual host (with
+   `mod_rewrite` enabled, no extra daemon or service):
+
+   ```apache
+   Include /path/to/roundcube/plugins/roundcube_mcp/apache/well-known.conf
+   ```
+
+   This routes `/.well-known/oauth-protected-resource*` and
+   `/.well-known/oauth-authorization-server*` to `mcp.php`, which validates each
+   path against `roundcube_mcp_public_base_url` and returns 404 for unknown
+   paths. The bundled `.htaccess` denies direct access to all plugin files
+   except `mcp.php` and static skin assets; for Nginx, add equivalent deny and
+   well-known rewrite rules.
+
 7. Register each OAuth public PKCE client (for example Codex):
 
    ```sh

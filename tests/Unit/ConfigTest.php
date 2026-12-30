@@ -85,7 +85,12 @@ final class ConfigTest extends TestCase
 
     public function testInsecureOrMalformedBaseUrlIsRejected(): void
     {
-        foreach (['http://mail.example.test', 'mail.example.test', '', 'ftp://x', 42] as $value) {
+        foreach ([
+            'http://mail.example.test', 'mail.example.test', '', 'ftp://x', 'https://',
+            'https://user:pass@mail.example.test', 'https://mail.example.test?x=1',
+            'https://mail.example.test#frag', 'https://bad host',
+            'https://mail.example.test:99999', 42,
+        ] as $value) {
             $config = Config::fromArray(['roundcube_mcp_public_base_url' => $value]);
             self::assertSame('', $config->publicBaseUrl());
         }

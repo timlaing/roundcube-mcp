@@ -19,6 +19,8 @@ import urllib.request
 
 BASE = os.environ.get("VPS_BASE", "http://127.0.0.1:8180")
 PLUGIN = BASE + "/plugins/roundcube_mcp"
+PUBLIC_ORIGIN = "https://" + urllib.parse.urlparse(BASE).netloc
+PUBLIC_BASE = PUBLIC_ORIGIN + "/plugins/roundcube_mcp"
 CLIENT_ID = "codex"
 REDIRECT = "http://127.0.0.1:8765/callback"
 SCOPES = "mail.read folders.read"
@@ -53,6 +55,41 @@ def get(url: str) -> tuple[int, str, dict[str, str]]:
 
 
 def main() -> int:
+    # 0. Standard RFC 9728 / RFC 8414 discovery and 401 challenge.
+    prm_path = "/.well-known/oauth-protected-resource/plugins/roundcube_mcp/mcp.php?route=mcp"
+    status, body, _ = get(BASE + prm_path)
+    assert status == 200, f"protected resource metadata failed: {status} {body[:200]}"
+    prm = json.loads(body)
+    assert prm["resource"] == PUBLIC_BASE + "/mcp.php?route=mcp", prm
+    assert prm["authorization_servers"] == [PUBLIC_BASE], prm
+    assert prm["bearer_methods_supported"] == ["header"], prm
+    assert prm["scopes_supported"], prm
+
+    status, body, _ = get(BASE + "/.well-known/oauth-protected-resource")
+    assert status == 200, status
+    assert json.loads(body)["resource"] == PUBLIC_ORIGIN
+    status, body, _ = get(BASE + "/.well-known/oauth-protected-resource/unknown")
+    assert status == 404, status
+
+    as_path = "/.well-known/oauth-authorization-server/plugins/roundcube_mcp"
+    status, body, _ = get(BASE + as_path)
+    assert status == 200, f"authorization server metadata failed: {status} {body[:200]}"
+    asm = json.loads(body)
+    assert asm["issuer"] == PUBLIC_BASE, asm
+    assert asm["authorization_endpoint"] == PUBLIC_BASE + "/mcp.php?route=authorize", asm
+    assert asm["token_endpoint"] == PUBLIC_BASE + "/mcp.php?route=token", asm
+    status, body, _ = get(BASE + "/.well-known/oauth-authorization-server")
+    assert status == 200 and json.loads(body)["issuer"] == PUBLIC_BASE
+
+    status, _, headers = get(PLUGIN + "/mcp.php?route=mcp")
+    assert status == 401, f"expected 401 challenge, got {status}"
+    challenge = next((v for k, v in headers.items() if k.lower() == "www-authenticate"), "")
+    assert 'resource_metadata="' + PUBLIC_ORIGIN + prm_path + '"' in challenge, challenge
+    assert "scope=" in challenge, challenge
+
+    authorize_url = asm["authorization_endpoint"].replace(PUBLIC_BASE, PLUGIN)
+    token_url = asm["token_endpoint"].replace(PUBLIC_BASE, PLUGIN)
+
     # 1. Roundcube native login (browser session, CSRF-protected).
     status, login_html, _ = get(BASE + "/?_task=login")
     assert status == 200
@@ -88,7 +125,7 @@ def main() -> int:
             "code_challenge_method": "S256",
         }
     )
-    status, body, _ = get(PLUGIN + "/mcp.php?route=authorize&" + params)
+    status, body, _ = get(authorize_url + "&" + params)
     assert status == 200, f"authorize GET failed: {status} {body[:200]}"
     assert "Allow AI access" in body, "consent form not shown"
 
@@ -106,7 +143,7 @@ def main() -> int:
     ]
     bodyencoded = urllib.parse.urlencode(data).encode()
     req = urllib.request.Request(
-        PLUGIN + "/mcp.php?route=authorize&" + params,
+        authorize_url + "&" + params,
         data=bodyencoded,
         method="POST",
     )
@@ -125,7 +162,7 @@ def main() -> int:
 
     # 3. Token exchange with PKCE S256.
     _, token_body = post_form(
-        PLUGIN + "/mcp.php?route=token",
+        token_url,
         {
             "grant_type": "authorization_code",
             "client_id": CLIENT_ID,
