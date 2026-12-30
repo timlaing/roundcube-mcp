@@ -137,7 +137,7 @@ final class Config // NOSONAR - single flat settings accessor for a small plugin
         }
 
         foreach (explode('.', $host) as $label) {
-            if (preg_match('/^[a-zA-Z0-9_](?:[a-zA-Z0-9_\-]*[a-zA-Z0-9_])?$/', $label) !== 1) {
+            if (preg_match('/^\w(?:[\w-]*\w)?$/', $label) !== 1) {
                 return false;
             }
         }
