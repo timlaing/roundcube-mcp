@@ -19,6 +19,18 @@
 - **Untrusted mail.** Returned content is plain text, no active HTML, no
   external fetching. Instructions inside email are never authorization.
 
+## Client ID Metadata Documents
+
+`roundcube_mcp_allow_cimd` is off by default. When enabled, a client may use an
+HTTPS URL as `client_id` pointing to a self-hosted JSON metadata document; no
+admin client registration is needed, but browser login and explicit consent
+still apply. The fetcher allows HTTPS port 443 only, enforces TLS verification,
+follows no redirects, caps the response at 5 KiB and 3 seconds, pins DNS to
+public IPs, and never fetches `logo_uri`, `client_uri` or `jwks_uri`. Only public
+PKCE clients (`token_endpoint_auth_method: none`) are accepted. There is no
+client identity allowlist in this iteration: the consent screen displays the
+client hostname and a first-time-host warning, and grants remain revocable.
+
 ## Reporting
 
 Do not open a public issue for a vulnerability - use GitHub Security

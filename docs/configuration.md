@@ -13,6 +13,8 @@ of IMAP/SMTP hosts, TLS, database DSN, address books and login/MFA settings.
 | `roundcube_mcp_allow_send`                 | `false`                  | Independent sending control                |
 | `roundcube_mcp_allow_attachments`          | `false`                  | Attachment extraction/download             |
 | `roundcube_mcp_allow_contacts`             | `true`                   | Contacts tools (scoped separately)         |
+| `roundcube_mcp_allow_cimd`                 | `false`                  | Allow Client ID Metadata Document URLs     |
+| `roundcube_mcp_cimd_cache_ttl`             | `300`                    | CIMD cache bound in seconds (0–3600)       |
 | `roundcube_mcp_credential_key_file`        | empty                    | Protected key file outside web root        |
 | `roundcube_mcp_oauth_key_dir`              | empty                    | Dedicated OAuth key material               |
 | `roundcube_mcp_access_token_ttl`           | `900`                    | Seconds                                    |

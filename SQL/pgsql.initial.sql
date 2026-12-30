@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS roundcube_mcp_clients (
 CREATE TABLE IF NOT EXISTS roundcube_mcp_grants (
     id serial PRIMARY KEY,
     user_id varchar(128) NOT NULL,
-    client_id varchar(100) NOT NULL,
+    client_id varchar(512) NOT NULL,
     scopes text NOT NULL,
     allowed_folders text,
     hidden_folders text,
@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS roundcube_mcp_grants (
 
 CREATE TABLE IF NOT EXISTS roundcube_mcp_auth_codes (
     code_id varchar(255) NOT NULL PRIMARY KEY,
-    client_id varchar(100) NOT NULL,
+    client_id varchar(512) NOT NULL,
     user_id varchar(128) NOT NULL,
     redirect_uri text NOT NULL,
     scopes text,
@@ -38,7 +38,7 @@ CREATE TABLE IF NOT EXISTS roundcube_mcp_auth_codes (
 
 CREATE TABLE IF NOT EXISTS roundcube_mcp_access_tokens (
     token_id varchar(255) NOT NULL PRIMARY KEY,
-    client_id varchar(100) NOT NULL,
+    client_id varchar(512) NOT NULL,
     user_id varchar(128),
     scopes text,
     expires_at timestamp NOT NULL,
@@ -48,7 +48,7 @@ CREATE TABLE IF NOT EXISTS roundcube_mcp_access_tokens (
 CREATE TABLE IF NOT EXISTS roundcube_mcp_refresh_tokens (
     token_id varchar(255) NOT NULL PRIMARY KEY,
     access_token_id varchar(255) NOT NULL,
-    client_id varchar(100) NOT NULL,
+    client_id varchar(512) NOT NULL,
     user_id varchar(128),
     expires_at timestamp NOT NULL,
     revoked smallint NOT NULL DEFAULT 0
@@ -67,7 +67,7 @@ CREATE TABLE IF NOT EXISTS roundcube_mcp_credentials (
 CREATE TABLE IF NOT EXISTS roundcube_mcp_activity (
     id serial PRIMARY KEY,
     user_id varchar(128) NOT NULL,
-    client_id varchar(100),
+    client_id varchar(512),
     action varchar(64) NOT NULL,
     outcome varchar(32) NOT NULL,
     created_at timestamp NOT NULL

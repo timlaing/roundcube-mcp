@@ -13,6 +13,9 @@ final class Client implements ClientEntityInterface
     use EntityTrait;
     use ClientTrait;
 
+    /** @var list<string>|null Null means unrestricted (database-registered clients). */
+    private ?array $grantTypes = null;
+
     public function setConfidential(bool $value): void
     {
         $this->isConfidential = $value;
@@ -29,5 +32,21 @@ final class Client implements ClientEntityInterface
     public function setNameValue(string $name): void
     {
         $this->name = $name;
+    }
+
+    /**
+     * @param list<string> $grantTypes
+     */
+    public function setGrantTypes(array $grantTypes): void
+    {
+        $this->grantTypes = $grantTypes;
+    }
+
+    /**
+     * Hook used by League\OAuth2\Server\Grant\AbstractGrant::supportsGrantType().
+     */
+    public function supportsGrantType(string $grantType): bool
+    {
+        return $this->grantTypes === null || in_array($grantType, $this->grantTypes, true);
     }
 }

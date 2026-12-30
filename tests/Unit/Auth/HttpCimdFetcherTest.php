@@ -1,0 +1,153 @@
+<?php
+
+declare(strict_types=1);
+
+namespace RoundcubeMcp\Tests\Unit\Auth;
+
+use PHPUnit\Framework\TestCase;
+use RoundcubeMcp\Auth\HttpCimdFetcher;
+
+final class HttpCimdFetcherTest extends TestCase
+{
+    public function testValidMetadataUrls(): void
+    {
+        foreach ([
+            'https://client.example.test/client.json',
+            'https://client.example.test:443/oauth/client.json',
+        ] as $url) {
+            self::assertTrue(HttpCimdFetcher::isValidMetadataUrl($url), $url);
+        }
+    }
+
+    public function testInvalidMetadataUrlsFailClosed(): void
+    {
+        foreach ([
+            '', 'codex', 'http://client.example.test/client.json',
+            'https://client.example.test:8443/client.json',
+            'https://user@client.example.test/client.json',
+            'https://client.example.test/client.json#frag',
+            'https://client.example.test/',
+            'https://client.example.test/a//b.json',
+            'https://client.example.test/a/../b.json',
+            'https://localhost/client.json',
+            'https://service.local/client.json',
+            'https://internal/client.json',
+            'https://127.0.0.1/client.json',
+            'https://[::1]/client.json',
+            'https://8.8.8.8/client.json',
+            'https://10.0.0.1/client.json',
+            'https://169.254.169.254/latest/meta-data',
+            'https://client.example.test/client.json ',
+            str_repeat('https://client.example.test/', 20) . 'a.json',
+        ] as $url) {
+            self::assertFalse(HttpCimdFetcher::isValidMetadataUrl($url), $url);
+        }
+    }
+
+    public static function blockedIps(): array
+    {
+        return [
+            ['0.0.0.0'], ['10.0.0.1'], ['100.64.0.1'], ['127.0.0.1'],
+            ['169.254.169.254'], ['172.16.0.1'], ['192.0.0.1'], ['192.0.2.1'],
+            ['192.88.99.1'], ['192.168.1.1'], ['198.18.0.1'], ['198.51.100.1'],
+            ['203.0.113.1'], ['224.0.0.1'], ['240.0.0.1'],
+            ['::'], ['::1'], ['::ffff:10.0.0.1'], ['::ffff:8.8.8.8'],
+            ['64:ff9b::8.8.8.8'], ['100::1'], ['2001::1'], ['2001:db8::1'],
+            ['2002::1'], ['fc00::1'], ['fe80::1'], ['ff02::1'],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('blockedIps')]
+    public function testPrivateAndReservedIpsAreRejected(string $ip): void
+    {
+        self::assertFalse(HttpCimdFetcher::isPublicIp($ip), $ip);
+    }
+
+    public function testPublicIpsAreAllowed(): void
+    {
+        foreach (['8.8.8.8', '1.1.1.1', '2606:4700:4700::1111', '2001:4860:4860::8888'] as $ip) {
+            self::assertTrue(HttpCimdFetcher::isPublicIp($ip), $ip);
+        }
+    }
+
+    public function testDnsRebindingToPrivateIpAbortsBeforeTransport(): void
+    {
+        $fetcher = new HttpCimdFetcher(static fn (string $host): array => ['127.0.0.1']);
+
+        self::assertNull($fetcher->fetch('https://client.example.test/client.json'));
+    }
+
+    public function testDnsResolutionFailureAborts(): void
+    {
+        $fetcher = new HttpCimdFetcher(static fn (string $host): array => []);
+
+        self::assertNull($fetcher->fetch('https://client.example.test/client.json'));
+    }
+
+    public function testFetchPinsPublicIpAndParsesResponse(): void
+    {
+        $pinnedSeen = '';
+        $fetcher = new HttpCimdFetcher(
+            static fn (string $host): array => ['8.8.8.8'],
+            static function (string $url, string $pinned) use (&$pinnedSeen): array {
+                $pinnedSeen = $pinned;
+
+                return [
+                    'status' => 200,
+                    'headers' => ['content-type' => 'application/json', 'cache-control' => 'max-age=30'],
+                    'body' => '{"client_id":"https://client.example.test/client.json"}',
+                ];
+            }
+        );
+
+        $result = $fetcher->fetch('https://client.example.test/client.json');
+        self::assertSame('client.example.test:443:8.8.8.8', $pinnedSeen);
+        self::assertSame(30, $result['maxAge']);
+    }
+
+    public function testFetchRejectsRedirectAndOversizedBody(): void
+    {
+        $redirect = new HttpCimdFetcher(
+            static fn (string $host): array => ['8.8.8.8'],
+            static fn (): array => ['status' => 302, 'headers' => ['location' => 'https://other.test/'], 'body' => '']
+        );
+        self::assertNull($redirect->fetch('https://client.example.test/client.json'));
+
+        $oversized = new HttpCimdFetcher(
+            static fn (string $host): array => ['8.8.8.8'],
+            static fn (): array => ['status' => 200, 'headers' => [], 'body' => str_repeat('a', 6000)]
+        );
+        self::assertNull($oversized->fetch('https://client.example.test/client.json'));
+    }
+
+    public function testResponseHardening(): void
+    {
+        $body = json_encode(['client_id' => 'https://client.example.test/client.json']);
+        self::assertIsString($body);
+
+        // Redirects and non-200 responses are rejected.
+        self::assertNull(HttpCimdFetcher::parseResponse(302, ['location' => 'https://other.test/x'], $body));
+        self::assertNull(HttpCimdFetcher::parseResponse(404, [], $body));
+
+        // Oversized bodies and non-JSON media types are rejected.
+        self::assertNull(HttpCimdFetcher::parseResponse(200, [], str_repeat('a', 5121)));
+        self::assertNull(HttpCimdFetcher::parseResponse(200, ['content-type' => 'text/html'], $body));
+        self::assertNull(HttpCimdFetcher::parseResponse(200, [], '{not json'));
+        self::assertNull(HttpCimdFetcher::parseResponse(200, [], '[]'));
+
+        $parsed = HttpCimdFetcher::parseResponse(
+            200,
+            ['content-type' => 'application/json; charset=utf-8', 'cache-control' => 'max-age=90'],
+            $body
+        );
+        self::assertSame(90, $parsed['maxAge']);
+        self::assertSame('https://client.example.test/client.json', $parsed['document']['client_id']);
+
+        $noStore = HttpCimdFetcher::parseResponse(
+            200,
+            ['cache-control' => 'no-store, max-age=120'],
+            $body
+        );
+        self::assertSame(0, $noStore['maxAge']);
+    }
+}

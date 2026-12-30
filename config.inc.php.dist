@@ -33,6 +33,12 @@ $config['roundcube_mcp_allow_attachments'] = false;
 // Contacts tools; scoped separately from mail.
 $config['roundcube_mcp_allow_contacts'] = true;
 
+// Allow OAuth Client ID Metadata Documents (CIMD): HTTPS URL as client_id.
+// Disabled by default; enables discovery and public PKCE clients only.
+$config['roundcube_mcp_allow_cimd'] = false;
+// Upper bound for caching validated CIMD documents (seconds, 0-3600).
+$config['roundcube_mcp_cimd_cache_ttl'] = 300;
+
 // Protected encryption key file for stored backend credentials.
 // Must live outside the database and web root with restricted permissions.
 $config['roundcube_mcp_credential_key_file'] = '';
