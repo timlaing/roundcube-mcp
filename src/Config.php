@@ -71,50 +71,59 @@ final class Config // NOSONAR - single flat settings accessor for a small plugin
      */
     public function publicBaseUrl(): string
     {
-        $value = ($this->get)(self::PREFIX . 'public_base_url');
+        $raw = ($this->get)(self::PREFIX . 'public_base_url');
+        $value = is_string($raw) ? rtrim(trim($raw), '/') : '';
+        $parts = $this->validBaseUrlParts($value);
 
-        if (!is_string($value)) {
-            return '';
-        }
-
-        $value = rtrim(trim($value), '/');
-
-        $hasControlChars = preg_match('/[\x00-\x1F\x7F]/', $value) === 1;
-        if ($value === '' || strncasecmp($value, 'https://', 8) !== 0 || $hasControlChars) {
-            return '';
-        }
-
-        $parts = parse_url($value);
-        if (!is_array($parts)) {
-            return '';
-        }
-
-        foreach (['user', 'pass', 'query', 'fragment'] as $forbidden) {
-            if (isset($parts[$forbidden])) {
-                return '';
-            }
-        }
-
-        $host = (string) ($parts['host'] ?? '');
-        if (str_starts_with($host, '[') && str_ends_with($host, ']')) {
-            $ipv6 = substr($host, 1, -1);
-            if (filter_var($ipv6, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) === false) {
-                return '';
-            }
-        } elseif (preg_match('/^[a-zA-Z0-9](?:[a-zA-Z0-9.\-]*[a-zA-Z0-9])?$/', $host) !== 1) {
-            return '';
-        }
-
-        if (isset($parts['port']) && $parts['port'] < 1) {
+        if ($parts === null) {
             return '';
         }
 
         // Canonicalise scheme and host so issuer and well-known comparisons
         // are code-point identical for clients (RFC 8414 / RFC 9728).
         return strtolower((string) ($parts['scheme'] ?? 'https')) . '://'
-            . strtolower($host)
+            . strtolower((string) $parts['host'])
             . (isset($parts['port']) ? ':' . $parts['port'] : '')
             . (string) ($parts['path'] ?? '');
+    }
+
+    /**
+     * @return array<string, string|int>|null
+     */
+    private function validBaseUrlParts(string $value): ?array
+    {
+        $hasControlChars = preg_match('/[\x00-\x1F\x7F]/', $value) === 1;
+        if ($value === '' || strncasecmp($value, 'https://', 8) !== 0 || $hasControlChars) {
+            return null;
+        }
+
+        $parts = parse_url($value);
+        if (!is_array($parts) || !$this->hasSafeBaseUrlParts($parts)) {
+            return null;
+        }
+
+        return $parts;
+    }
+
+    /**
+     * @param array<string, string|int> $parts
+     */
+    private function hasSafeBaseUrlParts(array $parts): bool
+    {
+        foreach (['user', 'pass', 'query', 'fragment'] as $forbidden) {
+            if (isset($parts[$forbidden])) {
+                return false;
+            }
+        }
+
+        $host = (string) ($parts['host'] ?? '');
+        if (str_starts_with($host, '[') && str_ends_with($host, ']')) {
+            $hostValid = filter_var(substr($host, 1, -1), FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false;
+        } else {
+            $hostValid = preg_match('/^[a-zA-Z0-9](?:[a-zA-Z0-9.\-]*[a-zA-Z0-9])?$/', $host) === 1;
+        }
+
+        return $hostValid && (!isset($parts['port']) || $parts['port'] >= 1);
     }
 
     public function sendLimitPerHour(): int

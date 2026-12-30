@@ -111,8 +111,9 @@ if ($base === '') {
 $baseParts = parse_url($base);
 $expectedHost = strtolower((string) ($baseParts['host'] ?? ''));
 $host = strtolower((string) ($_SERVER['HTTP_HOST'] ?? ''));
-$actualHost = str_starts_with($host, '[')
-    ? (string) parse_url('http://' . $host, PHP_URL_HOST)
+$closeBracket = strpos($host, ']');
+$actualHost = str_starts_with($host, '[') && $closeBracket !== false
+    ? substr($host, 0, $closeBracket + 1)
     : explode(':', $host)[0];
 
 if ($actualHost !== $expectedHost) {
