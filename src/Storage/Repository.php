@@ -34,6 +34,8 @@ final class Repository // NOSONAR - single persistence boundary for a small plug
     private const TIMESTAMP_FORMAT = 'Y-m-d H:i:s';
     private const WHERE_TOKEN = ' WHERE token_id = ?';
     private const SELECT_REVOKED = 'SELECT revoked FROM ';
+    private const REVOKE_FOR_USER = ' SET revoked = 1 WHERE user_id = ?';
+    private const REVOKE_FOR_USER_CLIENT = ' SET revoked = 1 WHERE user_id = ? AND client_id = ?';
 
     /** @var callable(): \rcube_db */
     private $dbProvider;
@@ -268,6 +270,33 @@ final class Repository // NOSONAR - single persistence boundary for a small plug
         );
     }
 
+    /**
+     * Revoke an access token only when owned by the given client.
+     * Returns false on database failure so the caller fails closed.
+     */
+    public function revokeAccessTokenForClient(string $tokenId, string $clientId): bool
+    {
+        $db = $this->db();
+
+        return $db->query(
+            self::UPDATE . $db->table_name('roundcube_mcp_access_tokens')
+            . ' SET revoked = 1 WHERE token_id = ? AND client_id = ?',
+            $tokenId,
+            $clientId
+        ) !== false;
+    }
+
+    public function revokeRefreshTokensForAccessToken(string $accessTokenId): bool
+    {
+        $db = $this->db();
+
+        return $db->query(
+            self::UPDATE . $db->table_name('roundcube_mcp_refresh_tokens')
+            . ' SET revoked = 1 WHERE access_token_id = ?',
+            $accessTokenId
+        ) !== false;
+    }
+
     public function isAccessTokenRevoked(string $tokenId): bool
     {
         $db = $this->db();
@@ -452,6 +481,46 @@ final class Repository // NOSONAR - single persistence boundary for a small plug
         );
     }
 
+    /**
+     * Revoke a refresh token only when owned by the given client.
+     * Returns false on database failure so the caller fails closed.
+     */
+    public function revokeRefreshTokenForClient(string $tokenId, string $clientId): bool
+    {
+        $db = $this->db();
+
+        return $db->query(
+            self::UPDATE . $db->table_name('roundcube_mcp_refresh_tokens')
+            . ' SET revoked = 1 WHERE token_id = ? AND client_id = ?',
+            $tokenId,
+            $clientId
+        ) !== false;
+    }
+
+    /**
+     * @return array{client_id: string, access_token_id: string}|null
+     */
+    public function getRefreshTokenRecord(string $tokenId): ?array
+    {
+        $db = $this->db();
+        $result = $db->query(
+            'SELECT client_id, access_token_id FROM '
+            . $db->table_name('roundcube_mcp_refresh_tokens') . self::WHERE_TOKEN,
+            $tokenId
+        );
+        $row = $result ? $db->fetch_assoc($result) : null;
+        if (!is_array($row)) {
+            return null;
+        }
+
+        $clientId = (string) ($row['client_id'] ?? '');
+        $accessTokenId = (string) ($row['access_token_id'] ?? '');
+
+        return $clientId === '' || $accessTokenId === ''
+            ? null
+            : ['client_id' => $clientId, 'access_token_id' => $accessTokenId];
+    }
+
     public function isRefreshTokenRevoked(string $tokenId): bool
     {
         $db = $this->db();
@@ -601,12 +670,17 @@ final class Repository // NOSONAR - single persistence boundary for a small plug
         if ($clientId === null) {
             $db->query(
                 self::UPDATE . $db->table_name('roundcube_mcp_access_tokens')
-                . ' SET revoked = 1 WHERE user_id = ?',
+                . self::REVOKE_FOR_USER,
                 $userId
             );
             $db->query(
                 self::UPDATE . $db->table_name('roundcube_mcp_refresh_tokens')
-                . ' SET revoked = 1 WHERE user_id = ?',
+                . self::REVOKE_FOR_USER,
+                $userId
+            );
+            $db->query(
+                self::UPDATE . $db->table_name('roundcube_mcp_auth_codes')
+                . self::REVOKE_FOR_USER,
                 $userId
             );
             $db->query(
@@ -616,13 +690,19 @@ final class Repository // NOSONAR - single persistence boundary for a small plug
         } else {
             $db->query(
                 self::UPDATE . $db->table_name('roundcube_mcp_access_tokens')
-                . ' SET revoked = 1 WHERE user_id = ? AND client_id = ?',
+                . self::REVOKE_FOR_USER_CLIENT,
                 $userId,
                 $clientId
             );
             $db->query(
                 self::UPDATE . $db->table_name('roundcube_mcp_refresh_tokens')
-                . ' SET revoked = 1 WHERE user_id = ? AND client_id = ?',
+                . self::REVOKE_FOR_USER_CLIENT,
+                $userId,
+                $clientId
+            );
+            $db->query(
+                self::UPDATE . $db->table_name('roundcube_mcp_auth_codes')
+                . self::REVOKE_FOR_USER_CLIENT,
                 $userId,
                 $clientId
             );

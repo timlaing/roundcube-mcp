@@ -13,6 +13,7 @@ use RoundcubeMcp\Auth\Entities\Scope;
 use RoundcubeMcp\Storage\Repository;
 use RoundcubeMcp\Tests\Support\FakeDbState;
 
+
 final class RepositoryTest extends TestCase
 {
     private Repository $repo;
@@ -134,6 +135,67 @@ final class RepositoryTest extends TestCase
         self::assertSame([], $this->repo->getGrants('1'));
     }
 
+    public function testClientScopedRevocationHelpersAndRefreshRecord(): void
+    {
+        $codex = new Client();
+        $codex->setIdentifier('codex');
+        $other = new Client();
+        $other->setIdentifier('other');
+
+        foreach ([$codex, $other] as $index => $client) {
+            $access = new AccessToken();
+            $access->setIdentifier('at-' . $index);
+            $access->setClient($client);
+            $access->setUserIdentifier('1');
+            $access->setExpiryDateTime(new \DateTimeImmutable('+1 hour'));
+            $this->repo->persistNewAccessToken($access);
+
+            $refresh = new RefreshToken();
+            $refresh->setIdentifier('rt-' . $index);
+            $refresh->setAccessToken($access);
+            $refresh->setExpiryDateTime(new \DateTimeImmutable('+30 days'));
+            $this->repo->persistNewRefreshToken($refresh);
+        }
+
+        self::assertSame(
+            ['client_id' => 'codex', 'access_token_id' => 'at-0'],
+            $this->repo->getRefreshTokenRecord('rt-0')
+        );
+        self::assertNull($this->repo->getRefreshTokenRecord('unknown'));
+
+        self::assertTrue($this->repo->revokeAccessTokenForClient('at-0', 'other'));
+        self::assertFalse($this->repo->isAccessTokenRevoked('at-0'));
+        self::assertTrue($this->repo->revokeAccessTokenForClient('at-0', 'codex'));
+        self::assertTrue($this->repo->isAccessTokenRevoked('at-0'));
+        self::assertFalse($this->repo->isAccessTokenRevoked('at-1'));
+
+        self::assertTrue($this->repo->revokeRefreshTokensForAccessToken('at-1'));
+        self::assertTrue($this->repo->isRefreshTokenRevoked('rt-1'));
+        self::assertFalse($this->repo->isRefreshTokenRevoked('rt-0'));
+
+        self::assertTrue($this->repo->revokeRefreshTokenForClient('rt-0', 'other'));
+        self::assertFalse($this->repo->isRefreshTokenRevoked('rt-0'));
+        self::assertTrue($this->repo->revokeRefreshTokenForClient('rt-0', 'codex'));
+        self::assertTrue($this->repo->isRefreshTokenRevoked('rt-0'));
+    }
+
+    public function testRevokeAccessInvalidatesPendingAuthCodes(): void
+    {
+        $client = new Client();
+        $client->setIdentifier('codex');
+        $code = new AuthCode();
+        $code->setIdentifier('code-1');
+        $code->setClient($client);
+        $code->setUserIdentifier('1');
+        $code->setRedirectUri('http://127.0.0.1/callback');
+        $code->setExpiryDateTime(new \DateTimeImmutable('+2 minutes'));
+        $this->repo->persistNewAuthCode($code);
+
+        self::assertFalse($this->repo->isAuthCodeRevoked('code-1'));
+        $this->repo->revokeAccess('1', 'codex');
+        self::assertTrue($this->repo->isAuthCodeRevoked('code-1'));
+    }
+
     public function testFailClosedOnDbError(): void
     {
         $broken = new Repository(static function (): \rcube_db {
@@ -144,6 +206,10 @@ final class RepositoryTest extends TestCase
         });
 
         self::assertNull($broken->getClientEntity('codex'));
+        self::assertNull($broken->getRefreshTokenRecord('rt-1'));
+        self::assertFalse($broken->revokeAccessTokenForClient('tok-1', 'codex'));
+        self::assertFalse($broken->revokeRefreshTokenForClient('rt-1', 'codex'));
+        self::assertFalse($broken->revokeRefreshTokensForAccessToken('tok-1'));
         self::assertTrue($broken->isAccessTokenRevoked('tok-1'));
         self::assertSame(PHP_INT_MAX, $broken->countRecentActions('1', 'mail.send', 'ok', 0));
         self::assertSame([], $broken->getGrants('1'));
