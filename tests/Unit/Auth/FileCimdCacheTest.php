@@ -56,5 +56,31 @@ final class FileCimdCacheTest extends TestCase
         $cache = new FileCimdCache($this->dir);
         $cache->set('key', ['identifier' => 'x'], 60);
         self::assertSame([], glob($this->dir . '/*') ?: []);
+
+        $link = $this->dir . '-link';
+        symlink($this->dir, $link);
+        try {
+            $linkedCache = new FileCimdCache($link);
+            $linkedCache->set('key', ['identifier' => 'x'], 60);
+            self::assertNull($linkedCache->get('key'));
+        } finally {
+            @unlink($link);
+        }
+    }
+
+    public function testCorruptCacheFileIsDiscarded(): void
+    {
+        $cache = new FileCimdCache($this->dir);
+        $cache->set('key', ['identifier' => 'x'], 60);
+        $files = glob($this->dir . '/*') ?: [];
+        self::assertCount(1, $files);
+
+        file_put_contents($files[0], '{not json');
+        self::assertNull($cache->get('key'));
+        self::assertFileDoesNotExist($files[0]);
+
+        file_put_contents($files[0], json_encode(['expires' => time() + 60, 'entity' => 'bad']));
+        self::assertNull($cache->get('key'));
+        self::assertFileDoesNotExist($files[0]);
     }
 }

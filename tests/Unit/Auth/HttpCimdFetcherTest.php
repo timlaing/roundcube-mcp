@@ -120,6 +120,42 @@ final class HttpCimdFetcherTest extends TestCase
         self::assertNull($oversized->fetch('https://client.example.test/client.json'));
     }
 
+    public function testCurlOptionsHardenTransportAndCollectBoundedBody(): void
+    {
+        $headers = [];
+        $body = '';
+        $options = HttpCimdFetcher::curlOptions('client.example.test:443:8.8.8.8', $headers, $body);
+
+        self::assertFalse($options[CURLOPT_FOLLOWLOCATION]);
+        self::assertSame(0, $options[CURLOPT_MAXREDIRS]);
+        self::assertTrue($options[CURLOPT_SSL_VERIFYPEER]);
+        self::assertSame(2, $options[CURLOPT_SSL_VERIFYHOST]);
+        self::assertSame(3, $options[CURLOPT_CONNECTTIMEOUT]);
+        self::assertSame(3, $options[CURLOPT_TIMEOUT]);
+        self::assertSame('', $options[CURLOPT_PROXY]);
+        self::assertSame(['client.example.test:443:8.8.8.8'], $options[CURLOPT_RESOLVE]);
+
+        $write = $options[CURLOPT_WRITEFUNCTION];
+        $header = $options[CURLOPT_HEADERFUNCTION];
+        self::assertIsCallable($write);
+        self::assertIsCallable($header);
+
+        self::assertSame(
+            strlen("HTTP/1.1 200 OK\r\n"),
+            $header(null, "HTTP/1.1 200 OK\r\n")
+        );
+        self::assertSame(
+            strlen("Content-Type: application/json\r\n"),
+            $header(null, "Content-Type: application/json\r\n")
+        );
+        self::assertSame(['content-type' => 'application/json'], $headers);
+
+        $chunk = str_repeat('a', 4000);
+        self::assertSame(4000, $write(null, $chunk));
+        self::assertSame(0, $write(null, str_repeat('b', 2000)));
+        self::assertSame($chunk, $body);
+    }
+
     public function testResponseHardening(): void
     {
         $body = json_encode(['client_id' => 'https://client.example.test/client.json']);

@@ -80,7 +80,27 @@ final class HttpCimdFetcher implements CimdFetcher
             return null;
         }
 
-        curl_setopt_array($ch, [
+        curl_setopt_array($ch, self::curlOptions($pinned, $headers, $body));
+
+        $ok = curl_exec($ch);
+        $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+        curl_close($ch);
+
+        return $ok === false
+            ? null
+            : ['status' => $status, 'headers' => $headers, 'body' => $body];
+    }
+
+    /**
+     * Build the hardened cURL options, including size-capped body and header collectors.
+     *
+     * @param array<string, string> $headers Populated with lowercased response headers.
+     * @param string                $body    Populated with the response body, bounded to 5 KiB.
+     * @return array<int, mixed>
+     */
+    public static function curlOptions(string $pinned, array &$headers, string &$body): array
+    {
+        return [
             CURLOPT_RETURNTRANSFER => false,
             CURLOPT_FOLLOWLOCATION => false,
             CURLOPT_MAXREDIRS => 0,
@@ -109,15 +129,7 @@ final class HttpCimdFetcher implements CimdFetcher
 
                 return $length;
             },
-        ]);
-
-        $ok = curl_exec($ch);
-        $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
-        curl_close($ch);
-
-        return $ok === false
-            ? null
-            : ['status' => $status, 'headers' => $headers, 'body' => $body];
+        ];
     }
 
     /**
@@ -224,7 +236,11 @@ final class HttpCimdFetcher implements CimdFetcher
         // 2001::/32 (Teredo), 2001:db8::/32 (docs), 2002::/16 (6to4).
         if (
             $a >= 0xff
-            || ($a === 0 && $b === 0 && $c === 0xff && $d === 0xff)
+            || (
+                $a === 0 && $b === 0 && $c === 0 && $d === 0
+                && substr($packed, 4, 6) === str_repeat("\0", 6)
+                && ord($packed[10]) === 0xff && ord($packed[11]) === 0xff
+            )
             || ($a === 0x00 && $b === 0x64 && $c === 0xff && $d === 0x9b)
             || ($a === 0x01 && $b === 0x00 && substr($packed, 2, 6) === str_repeat("\0", 6))
             || ($a === 0x20 && $b === 0x01 && $c === 0x00 && $d === 0x00)
