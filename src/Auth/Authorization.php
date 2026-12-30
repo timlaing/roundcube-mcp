@@ -7,6 +7,7 @@ namespace RoundcubeMcp\Auth;
 use League\OAuth2\Server\AuthorizationServer;
 use League\OAuth2\Server\CryptKey;
 use League\OAuth2\Server\Grant\AuthCodeGrant;
+use League\OAuth2\Server\Grant\RefreshTokenGrant;
 use League\OAuth2\Server\ResourceServer;
 use RoundcubeMcp\Auth\ClientIdMetadata;
 use RoundcubeMcp\Auth\FileCimdCache;
@@ -27,6 +28,9 @@ use RoundcubeMcp\Exception\PluginException;
  */
 final class Authorization
 {
+    /** Grant identifiers enabled on the authorization server (RFC 8414). */
+    public const SUPPORTED_GRANT_TYPES = ['authorization_code', 'refresh_token'];
+
     public function __construct(
         private readonly Repository $repository,
         private readonly Config $config,
@@ -52,14 +56,24 @@ final class Authorization
             $this->encryptionKey()
         );
 
-        $grant = new AuthCodeGrant(
+        // Rotation is mandatory: redeeming a refresh token revokes both the
+        // presented refresh token and its associated access token.
+        $server->revokeRefreshTokens(true);
+
+        $accessTokenTTL = new \DateInterval('PT' . $this->config->accessTokenTtl() . 'S');
+        $refreshTokenTTL = new \DateInterval('PT' . $this->config->refreshTokenTtl() . 'S');
+
+        $authCodeGrant = new AuthCodeGrant(
             $authCodeRepository,
             $refreshTokenRepository,
             new \DateInterval('PT' . $this->config->authorizationCodeTtl() . 'S')
         );
-        $grant->setRefreshTokenTTL(new \DateInterval('PT' . $this->config->refreshTokenTtl() . 'S'));
+        $authCodeGrant->setRefreshTokenTTL($refreshTokenTTL);
+        $server->enableGrantType($authCodeGrant, $accessTokenTTL);
 
-        $server->enableGrantType($grant, new \DateInterval('PT' . $this->config->accessTokenTtl() . 'S'));
+        $refreshTokenGrant = new RefreshTokenGrant($refreshTokenRepository);
+        $refreshTokenGrant->setRefreshTokenTTL($refreshTokenTTL);
+        $server->enableGrantType($refreshTokenGrant, $accessTokenTTL);
 
         return $server;
     }
