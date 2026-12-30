@@ -172,18 +172,23 @@ final class HttpCimdFetcher implements CimdFetcher
         }
 
         $parts = parse_url($url);
-        if (!is_array($parts) || ($parts['scheme'] ?? '') !== 'https') {
-            return false;
-        }
-        if (isset($parts['user']) || isset($parts['pass']) || isset($parts['fragment'])) {
-            return false;
-        }
-        if (isset($parts['port']) && $parts['port'] !== 443) {
+        if (!self::hasValidMetadataAuthority($parts)) {
             return false;
         }
 
         return self::isValidMetadataHost((string) ($parts['host'] ?? ''))
             && self::isValidMetadataPath((string) ($parts['path'] ?? ''));
+    }
+
+    /**
+     * @param array<string, mixed>|false|null $parts
+     */
+    private static function hasValidMetadataAuthority(mixed $parts): bool
+    {
+        return is_array($parts)
+            && ($parts['scheme'] ?? '') === 'https'
+            && !isset($parts['user']) && !isset($parts['pass']) && !isset($parts['fragment'])
+            && (!isset($parts['port']) || $parts['port'] === 443);
     }
 
     private static function isValidMetadataHost(string $host): bool
