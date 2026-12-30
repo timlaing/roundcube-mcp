@@ -85,10 +85,35 @@ final class ConfigTest extends TestCase
 
     public function testInsecureOrMalformedBaseUrlIsRejected(): void
     {
-        foreach (['http://mail.example.test', 'mail.example.test', '', 'ftp://x', 42] as $value) {
+        foreach ([
+            'http://mail.example.test', 'mail.example.test', '', 'ftp://x', 'https://',
+            'https://user:pass@mail.example.test', 'https://mail.example.test?x=1',
+            'https://mail.example.test#frag', 'https://bad host',
+            'https://mail.example.test:99999', 'https://mail.example.test:0',
+            'https://[not-ipv6]:8443', "https://mail.example.test\r\nX: y",
+            'https://...', 'https://mail.example.test../plugins', 42,
+        ] as $value) {
             $config = Config::fromArray(['roundcube_mcp_public_base_url' => $value]);
             self::assertSame('', $config->publicBaseUrl());
         }
+    }
+
+    public function testBaseUrlCanonicalisesHostCaseAndTrailingDot(): void
+    {
+        $config = Config::fromArray([
+            'roundcube_mcp_public_base_url' => 'HTTPS://MAIL.EXAMPLE.TEST:8443/Plugins/',
+        ]);
+        self::assertSame('https://mail.example.test:8443/Plugins', $config->publicBaseUrl());
+
+        $fqdn = Config::fromArray([
+            'roundcube_mcp_public_base_url' => 'https://mail.example.test./plugins/roundcube_mcp',
+        ]);
+        self::assertSame('https://mail.example.test/plugins/roundcube_mcp', $fqdn->publicBaseUrl());
+
+        $underscore = Config::fromArray([
+            'roundcube_mcp_public_base_url' => 'https://web_mail.example.test/plugins/roundcube_mcp',
+        ]);
+        self::assertSame('https://web_mail.example.test/plugins/roundcube_mcp', $underscore->publicBaseUrl());
     }
 
     public function testTrustedProxiesFilterInvalidEntries(): void

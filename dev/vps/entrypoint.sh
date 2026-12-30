@@ -26,6 +26,12 @@ cat > "${RC_ROOT}/config/config.inc.php" <<PHP
 \$config['plugins'] = ['archive', 'zipdownload', 'roundcube_mcp'];
 \$config['skin'] = 'elastic';
 \$config['enable_installer'] = false;
+# Synthetic-only plugin settings: HTTPS-looking public base URL for discovery
+# tests, with the local HTTP port so Host checks match the replica.
+\$config['roundcube_mcp_enabled'] = true;
+\$config['roundcube_mcp_public_base_url'] = 'https://127.0.0.1:${VPS_HTTP_PORT:-8180}/plugins/roundcube_mcp';
+\$config['roundcube_mcp_oauth_key_dir'] = '/etc/roundcube-mcp/keys';
+\$config['roundcube_mcp_credential_key_file'] = '/etc/roundcube-mcp/credential.key';
 PHP
 
 chown www-data:www-data "${RC_ROOT}/config/config.inc.php"
@@ -92,5 +98,15 @@ php -r '
     (new RoundcubeMcp\Storage\Migrations("/var/www/roundcube/plugins/roundcube_mcp/SQL"))->ensureSchema();
     (new RoundcubeMcp\Auth\Credentials($repo, $config))->store("1", "alice@example.test", "alice-pw");
 '
+
+# Route standard RFC 8414 / RFC 9728 well-known URLs through the existing
+# Roundcube Apache vhost (no extra daemon or service).
+VHOST=/etc/apache2/sites-available/000-default.conf
+if ! grep -q 'roundcube-mcp-well-known-rules' "$VHOST"; then
+    awk -v snippet="${PLUGIN_DIR}/apache/well-known.conf" '
+        /<\/VirtualHost>/ { while ((getline line < snippet) > 0) print line; close(snippet) }
+        { print }
+    ' "$VHOST" > "${VHOST}.tmp" && mv "${VHOST}.tmp" "$VHOST"
+fi
 
 exec apache2ctl -D FOREGROUND

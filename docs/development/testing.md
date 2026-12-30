@@ -42,3 +42,20 @@ Codecov project/patch checks are green on `main`.
 
 Fixtures are synthetic only (accounts A/B, sentinel text, no real personal
 data). Never run against a real mailbox or send outbound mail.
+
+## Standard OAuth discovery end-to-end (synthetic replica)
+
+The Ubuntu/Roundcube Apache replica in `dev/vps/` exercises standard RFC 9728 /
+RFC 8414 discovery through the existing Roundcube vhost, including the 401
+`WWW-Authenticate` challenge and a full PKCE OAuth + MCP flow:
+
+```sh
+docker compose -f dev/vps/compose.yml up -d --build
+GREENMAIL_IMAP_PORT=3143 GREENMAIL_SMTP_PORT=3025 python3 dev/seed-fixtures.py
+python3 dev/vps/flow-test.py
+docker compose -f dev/vps/compose.yml down -v
+```
+
+Host ports can be overridden with the `VPS_*_PORT` variables (pass matching
+`VPS_BASE` and GreenMail ports to the fixture/flow scripts). This stack also
+uses synthetic-only fixtures and never touches real mail.

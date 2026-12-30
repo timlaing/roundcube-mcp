@@ -65,22 +65,95 @@ final class Config // NOSONAR - single flat settings accessor for a small plugin
 
     /**
      * Required HTTPS base URL for OAuth. Empty means "not configured".
+     *
+     * Only an HTTPS origin with an optional path is accepted; userinfo, query,
+     * fragment and malformed hosts fail closed so discovery URLs stay safe.
      */
     public function publicBaseUrl(): string
     {
-        $value = ($this->get)(self::PREFIX . 'public_base_url');
+        $raw = ($this->get)(self::PREFIX . 'public_base_url');
+        $value = is_string($raw) ? rtrim(trim($raw), '/') : '';
+        $parts = $this->validBaseUrlParts($value);
 
-        if (!is_string($value)) {
+        if ($parts === null) {
             return '';
         }
 
-        $value = rtrim(trim($value), '/');
+        // Canonicalise scheme and host so issuer and well-known comparisons
+        // are code-point identical for clients (RFC 8414 / RFC 9728).
+        return strtolower((string) ($parts['scheme'] ?? 'https')) . '://'
+            . $this->canonicalHost((string) $parts['host'])
+            . (isset($parts['port']) ? ':' . $parts['port'] : '')
+            . (string) ($parts['path'] ?? '');
+    }
 
-        if ($value === '' || !str_starts_with($value, 'https://')) {
-            return '';
+    /**
+     * @return array<string, string|int>|null
+     */
+    private function validBaseUrlParts(string $value): ?array
+    {
+        $hasControlChars = preg_match('/[\x00-\x1F\x7F]/', $value) === 1;
+        if ($value === '' || strncasecmp($value, 'https://', 8) !== 0 || $hasControlChars) {
+            return null;
         }
 
-        return $value;
+        $parts = parse_url($value);
+        if (!is_array($parts) || !$this->hasSafeBaseUrlParts($parts)) {
+            return null;
+        }
+
+        return $parts;
+    }
+
+    /**
+     * @param array<string, string|int> $parts
+     */
+    private function hasSafeBaseUrlParts(array $parts): bool
+    {
+        foreach (['user', 'pass', 'query', 'fragment'] as $forbidden) {
+            if (isset($parts[$forbidden])) {
+                return false;
+            }
+        }
+
+        $host = (string) ($parts['host'] ?? '');
+        if (str_starts_with($host, '[') && str_ends_with($host, ']')) {
+            $hostValid = filter_var(substr($host, 1, -1), FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false;
+        } else {
+            $hostValid = $this->hasValidHostLabels($this->canonicalHost($host));
+        }
+
+        return $hostValid && (!isset($parts['port']) || $parts['port'] >= 1);
+    }
+
+    /**
+     * Lowercase the host and strip at most one trailing root dot, so double
+     * trailing dots fail closed while valid trailing-dot FQDNs still match.
+     */
+    private function canonicalHost(string $host): string
+    {
+        $host = strtolower($host);
+
+        return str_ends_with($host, '.') ? substr($host, 0, -1) : $host;
+    }
+
+    /**
+     * Allow trailing-dot FQDNs and legacy underscore hostnames while rejecting
+     * empty labels and control/whitespace characters.
+     */
+    private function hasValidHostLabels(string $host): bool
+    {
+        if ($host === '') {
+            return false;
+        }
+
+        foreach (explode('.', $host) as $label) {
+            if (preg_match('/^\w(?:[\w-]*\w)?$/', $label) !== 1) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     public function sendLimitPerHour(): int
