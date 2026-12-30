@@ -111,6 +111,10 @@ final class ScaffoldTest extends TestCase
         foreach (['idx_roundcube_mcp_grants_client', 'idx_roundcube_mcp_activity_client'] as $index) {
             self::assertStringContainsString($index, $sqlite);
         }
+
+        foreach (['SQL/mysql.initial.sql', 'SQL/updates/mysql/0004-cimd-client-id.sql'] as $file) {
+            self::assertStringContainsString('utf8mb4_bin', (string) file_get_contents($this->root($file)), $file);
+        }
     }
 
     public function testLicenseIsMitWithVerifiedOwner(): void

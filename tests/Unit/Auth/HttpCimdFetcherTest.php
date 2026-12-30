@@ -52,9 +52,10 @@ final class HttpCimdFetcherTest extends TestCase
             ['169.254.169.254'], ['172.16.0.1'], ['192.0.0.1'], ['192.0.2.1'],
             ['192.88.99.1'], ['192.168.1.1'], ['198.18.0.1'], ['198.51.100.1'],
             ['203.0.113.1'], ['224.0.0.1'], ['240.0.0.1'],
-            ['::'], ['::1'], ['::ffff:10.0.0.1'], ['::ffff:8.8.8.8'],
-            ['64:ff9b::8.8.8.8'], ['100::1'], ['2001::1'], ['2001:db8::1'],
-            ['2002::1'], ['fc00::1'], ['fe80::1'], ['ff02::1'],
+            ['::'], ['::1'], ['::7f00:1'], ['::ffff:10.0.0.1'], ['::ffff:8.8.8.8'],
+            ['::ffff:0:7f00:1'], ['64:ff9b::8.8.8.8'], ['64:ff9b:1::a00:1'],
+            ['100::1'], ['2001::1'], ['2001:db8::1'], ['2002::1'],
+            ['fc00::1'], ['fe80::1'], ['fec0::1'], ['ff02::1'],
         ];
     }
 
@@ -87,23 +88,72 @@ final class HttpCimdFetcherTest extends TestCase
 
     public function testFetchPinsPublicIpAndParsesResponse(): void
     {
-        $pinnedSeen = '';
-        $fetcher = new HttpCimdFetcher(
-            static fn (string $host): array => ['8.8.8.8'],
-            static function (string $url, string $pinned) use (&$pinnedSeen): array {
-                $pinnedSeen = $pinned;
+        foreach ([
+            ['8.8.8.8', 'client.example.test:443:8.8.8.8'],
+            ['2606:4700:4700::1111', 'client.example.test:443:[2606:4700:4700::1111]'],
+        ] as [$ip, $expectedPin]) {
+            $pinnedSeen = '';
+            $fetcher = new HttpCimdFetcher(
+                static fn (string $host): array => [$ip],
+                static function (string $url, string $pinned) use (&$pinnedSeen): array {
+                    $pinnedSeen = $pinned;
 
-                return [
-                    'status' => 200,
-                    'headers' => ['content-type' => 'application/json', 'cache-control' => 'max-age=30'],
-                    'body' => '{"client_id":"https://client.example.test/client.json"}',
-                ];
+                    return [
+                        'status' => 200,
+                        'headers' => ['content-type' => 'application/json', 'cache-control' => 'max-age=30'],
+                        'body' => '{"client_id":"https://client.example.test/client.json"}',
+                    ];
+                }
+            );
+
+            $result = $fetcher->fetch('https://client.example.test/client.json');
+            self::assertSame($expectedPin, $pinnedSeen);
+            self::assertSame(30, $result['maxAge']);
+        }
+    }
+
+    public static function nonPublicResolvedIps(): array
+    {
+        return [
+            ['::7f00:1'], ['::ffff:0:7f00:1'], ['64:ff9b:1::a00:1'], ['fec0::1'],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('nonPublicResolvedIps')]
+    public function testFetchRejectsNonPublicResolvedIpsBeforeTransport(string $ip): void
+    {
+        $transportCalls = 0;
+        $fetcher = new HttpCimdFetcher(
+            static fn (string $host): array => [$ip],
+            static function () use (&$transportCalls): ?array {
+                $transportCalls++;
+
+                return ['status' => 200, 'headers' => [], 'body' => '{}'];
             }
         );
 
-        $result = $fetcher->fetch('https://client.example.test/client.json');
-        self::assertSame('client.example.test:443:8.8.8.8', $pinnedSeen);
-        self::assertSame(30, $result['maxAge']);
+        self::assertNull($fetcher->fetch('https://client.example.test/client.json'));
+        self::assertSame(0, $transportCalls);
+    }
+
+    public function testSlowDnsExceedsTotalFetchBudget(): void
+    {
+        $transportCalls = 0;
+        $fetcher = new HttpCimdFetcher(
+            static function (string $host): array {
+                usleep(3_100_000);
+
+                return ['8.8.8.8'];
+            },
+            static function () use (&$transportCalls): ?array {
+                $transportCalls++;
+
+                return ['status' => 200, 'headers' => [], 'body' => '{}'];
+            }
+        );
+
+        self::assertNull($fetcher->fetch('https://client.example.test/client.json'));
+        self::assertSame(0, $transportCalls);
     }
 
     public function testFetchRejectsRedirectAndOversizedBody(): void
@@ -131,8 +181,8 @@ final class HttpCimdFetcherTest extends TestCase
         self::assertSame(0, $options[CURLOPT_MAXREDIRS]);
         self::assertTrue($options[CURLOPT_SSL_VERIFYPEER]);
         self::assertSame(2, $options[CURLOPT_SSL_VERIFYHOST]);
-        self::assertSame(3, $options[CURLOPT_CONNECTTIMEOUT]);
-        self::assertSame(3, $options[CURLOPT_TIMEOUT]);
+        self::assertSame(3000, $options[CURLOPT_CONNECTTIMEOUT_MS]);
+        self::assertSame(3000, $options[CURLOPT_TIMEOUT_MS]);
         self::assertSame('', $options[CURLOPT_PROXY]);
         self::assertSame(['client.example.test:443:8.8.8.8'], $options[CURLOPT_RESOLVE]);
 
@@ -150,6 +200,16 @@ final class HttpCimdFetcherTest extends TestCase
             $header(null, "Content-Type: application/json\r\n")
         );
         self::assertSame(['content-type' => 'application/json'], $headers);
+
+        self::assertSame(
+            strlen("Cache-Control: no-store\r\n"),
+            $header(null, "Cache-Control: no-store\r\n")
+        );
+        self::assertSame(
+            strlen("Cache-Control: max-age=300\r\n"),
+            $header(null, "Cache-Control: max-age=300\r\n")
+        );
+        self::assertSame('no-store, max-age=300', $headers['cache-control']);
 
         $chunk = str_repeat('a', 4000);
         self::assertSame(4000, $write(null, $chunk));
@@ -186,6 +246,25 @@ final class HttpCimdFetcherTest extends TestCase
             $body
         );
         self::assertSame(0, $noStore['maxAge']);
+
+        foreach (['x-max-age=300', 'max-age=30junk', 's-maxage=300'] as $invalid) {
+            self::assertNull(
+                HttpCimdFetcher::parseResponse(200, ['cache-control' => $invalid], $body)['maxAge'],
+                $invalid
+            );
+        }
+        self::assertSame(
+            0,
+            HttpCimdFetcher::parseResponse(200, ['cache-control' => 'no-cache="Set-Cookie", max-age=300'], $body)['maxAge']
+        );
+        self::assertSame(
+            0,
+            HttpCimdFetcher::parseResponse(200, ['cache-control' => 'private, max-age=300'], $body)['maxAge']
+        );
+        self::assertSame(
+            45,
+            HttpCimdFetcher::parseResponse(200, ['cache-control' => 'public, max-age = 45'], $body)['maxAge']
+        );
 
         $noHeaders = HttpCimdFetcher::parseResponse(200, [], $body);
         self::assertNull($noHeaders['maxAge']);

@@ -33,13 +33,14 @@ final class ClientIdMetadata
             return null;
         }
 
+        $ttl = $this->config->cimdCacheTtl();
         $cacheKey = hash('sha256', $clientId);
-        $cached = $this->cache->get($cacheKey);
+        $cached = $ttl > 0 ? $this->cache->get($cacheKey) : null;
         if (is_array($cached) && ($cached['identifier'] ?? null) === $clientId) {
             return $this->clientFromEntity($cached);
         }
 
-        $entity = $this->fetchAndValidate($clientId, $cacheKey);
+        $entity = $this->fetchAndValidate($clientId, $cacheKey, $ttl);
 
         return $entity === null ? null : $this->clientFromEntity($entity);
     }
@@ -47,7 +48,7 @@ final class ClientIdMetadata
     /**
      * @return array{identifier: string, name: string, redirectUris: list<string>, grantTypes: list<string>}|null
      */
-    private function fetchAndValidate(string $clientId, string $cacheKey): ?array
+    private function fetchAndValidate(string $clientId, string $cacheKey, int $ttl): ?array
     {
         $fetched = $this->fetcher->fetch($clientId);
         if ($fetched === null || !is_array($fetched['document'] ?? null)) {
@@ -61,9 +62,9 @@ final class ClientIdMetadata
             return null;
         }
 
-        $ttl = min($this->config->cimdCacheTtl(), $fetched['maxAge'] ?? PHP_INT_MAX);
-        if ($ttl > 0) {
-            $this->cache->set($cacheKey, $entity, $ttl);
+        $effectiveTtl = min($ttl, $fetched['maxAge'] ?? PHP_INT_MAX);
+        if ($effectiveTtl > 0) {
+            $this->cache->set($cacheKey, $entity, $effectiveTtl);
         }
 
         return $entity;

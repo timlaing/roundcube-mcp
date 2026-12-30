@@ -63,6 +63,50 @@ final class MigrationsTest extends TestCase
         }
     }
 
+    public static function historicalVersions(): array
+    {
+        return [[0], [1], [2], [3]];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('historicalVersions')]
+    public function testHistoricalVersionsApplyV4Update(int $version): void
+    {
+        \rcube_db::$state = new FakeDbState();
+        if ($version > 0) {
+            \rcube_db::$state->rows['roundcube_mcp_schema'] = [['version' => (string) $version]];
+        }
+
+        $migrations = new Migrations(dirname(__DIR__, 3) . '/SQL');
+        $migrations->ensureSchema();
+
+        self::assertSame(Migrations::SCHEMA_VERSION, $migrations->schemaVersion());
+        self::assertCount(2, \rcube_db::$state->scripts);
+        self::assertStringContainsString('roundcube_mcp_grants', \rcube_db::$state->scripts[1]);
+    }
+
+    public function testUnreadableSqlFileFailsWithoutRecordingVersion(): void
+    {
+        $dir = sys_get_temp_dir() . '/rcmcp-migrations-' . bin2hex(random_bytes(6));
+        mkdir($dir . '/updates/sqlite', 0700, true);
+        copy(dirname(__DIR__, 3) . '/SQL/sqlite.initial.sql', $dir . '/sqlite.initial.sql');
+        $update = $dir . '/updates/sqlite/0004-cimd-client-id.sql';
+        copy(dirname(__DIR__, 3) . '/SQL/updates/sqlite/0004-cimd-client-id.sql', $update);
+        chmod($update, 0000);
+        \rcube_db::$state->rows['roundcube_mcp_schema'] = [['version' => '3']];
+
+        try {
+            $this->expectException(MigrationException::class);
+            (new Migrations($dir))->ensureSchema();
+        } finally {
+            chmod($update, 0600);
+            @unlink($update);
+            @unlink($dir . '/sqlite.initial.sql');
+            @rmdir($dir . '/updates/sqlite');
+            @rmdir($dir . '/updates');
+            @rmdir($dir);
+        }
+    }
+
     public function testMissingUpdateFileFailsClosed(): void
     {
         $dir = sys_get_temp_dir() . '/rcmcp-migrations-' . bin2hex(random_bytes(6));

@@ -49,6 +49,23 @@ final class ClientRepositoryTest extends TestCase
         self::assertFalse($clients->validateClient('codex', null, ''));
     }
 
+    public function testDatabaseClientWinsOverCimdWithSameUrlIdentifier(): void
+    {
+        \rcube_db::$state = new FakeDbState();
+        $repo = new Repository(static fn (): \rcube_db => new \rcube_db());
+        $repo->upsertClient(self::CLIENT_ID, 'Registered Client', 'http://127.0.0.1:9999/callback');
+        $fetcher = $this->fetcher();
+        $clients = new ClientRepository(
+            $repo,
+            $this->cimd(Config::fromArray(['roundcube_mcp_allow_cimd' => true]), $fetcher)
+        );
+
+        $client = $clients->getClientEntity(self::CLIENT_ID);
+        self::assertSame('Registered Client', $client?->getName());
+        self::assertSame('http://127.0.0.1:9999/callback', $client?->getRedirectUri());
+        self::assertSame(0, $fetcher->calls);
+    }
+
     public function testCimdFallbackForAuthorizationAndTokenExchange(): void
     {
         \rcube_db::$state = new FakeDbState();

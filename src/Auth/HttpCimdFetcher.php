@@ -27,8 +27,9 @@ final class HttpCimdFetcher implements CimdFetcher
         '203.0.113.0/24', '224.0.0.0/4', '240.0.0.0/4', // NOSONAR
     ];
     private const IPV6_DENY_CIDRS = [
-        '::/128', '::1/128', '::ffff:0:0/96', '64:ff9b::/96', '100::/64', // NOSONAR
-        '2001::/32', '2001:db8::/32', '2002::/16', 'fc00::/7', 'fe80::/10', 'ff00::/8', // NOSONAR
+        '::/96', '::ffff:0:0/96', '::ffff:0:0:0/96', '64:ff9b::/96', '64:ff9b:1::/48', // NOSONAR
+        '100::/64', '2001::/32', '2001:db8::/32', '2002::/16', // NOSONAR
+        'fc00::/7', 'fe80::/10', 'fec0::/10', 'ff00::/8', // NOSONAR
     ];
 
     /** @var (callable(string): list<string>)|null */
@@ -49,15 +50,23 @@ final class HttpCimdFetcher implements CimdFetcher
 
     public function fetch(string $url): ?array
     {
+        $startedAt = microtime(true);
         $pinned = $this->publicPinnedIp($url);
         if ($pinned === null) {
+            return null;
+        }
+
+        // PHP's system resolver has no timeout; count its duration against the
+        // total 3s budget so slow DNS never leaves time for a transport call.
+        $remainingMs = (int) ((self::TIMEOUT_SECONDS - (microtime(true) - $startedAt)) * 1000);
+        if ($remainingMs <= 0) {
             return null;
         }
 
         $transport = $this->transport;
         $response = $transport !== null
             ? $transport($url, $pinned)
-            : $this->curlRequest($url, $pinned);
+            : $this->curlRequest($url, $pinned, $remainingMs);
 
         return $response === null
             ? null
@@ -79,7 +88,7 @@ final class HttpCimdFetcher implements CimdFetcher
             return null;
         }
 
-        return str_contains($ips[0], ':') ? "[{$host}]:443:{$ips[0]}" : "{$host}:443:{$ips[0]}";
+        return str_contains($ips[0], ':') ? "{$host}:443:[{$ips[0]}]" : "{$host}:443:{$ips[0]}";
     }
 
     /**
@@ -101,7 +110,7 @@ final class HttpCimdFetcher implements CimdFetcher
     /**
      * @return ?CimdResponse
      */
-    private function curlRequest(string $url, string $pinned): ?array
+    private function curlRequest(string $url, string $pinned, int $timeoutMs): ?array
     {
         $headers = [];
         $body = '';
@@ -110,7 +119,7 @@ final class HttpCimdFetcher implements CimdFetcher
             return null;
         }
 
-        curl_setopt_array($ch, self::curlOptions($pinned, $headers, $body));
+        curl_setopt_array($ch, self::curlOptions($pinned, $headers, $body, $timeoutMs));
 
         $ok = curl_exec($ch);
         $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
@@ -128,16 +137,20 @@ final class HttpCimdFetcher implements CimdFetcher
      * @param string                $body    Populated with the response body, bounded to 5 KiB.
      * @return array<int, mixed>
      */
-    public static function curlOptions(string $pinned, array &$headers, string &$body): array
-    {
+    public static function curlOptions(
+        string $pinned,
+        array &$headers,
+        string &$body,
+        int $timeoutMs = self::TIMEOUT_SECONDS * 1000
+    ): array {
         return [
             CURLOPT_RETURNTRANSFER => false,
             CURLOPT_FOLLOWLOCATION => false,
             CURLOPT_MAXREDIRS => 0,
             CURLOPT_SSL_VERIFYPEER => true,
             CURLOPT_SSL_VERIFYHOST => 2,
-            CURLOPT_CONNECTTIMEOUT => self::TIMEOUT_SECONDS,
-            CURLOPT_TIMEOUT => self::TIMEOUT_SECONDS,
+            CURLOPT_CONNECTTIMEOUT_MS => $timeoutMs,
+            CURLOPT_TIMEOUT_MS => $timeoutMs,
             CURLOPT_NOSIGNAL => true,
             CURLOPT_PROXY => '',
             CURLOPT_RESOLVE => [$pinned],
@@ -154,7 +167,9 @@ final class HttpCimdFetcher implements CimdFetcher
                 $length = strlen($line);
                 $parts = explode(':', $line, 2);
                 if (count($parts) === 2) {
-                    $headers[strtolower(trim($parts[0]))] = trim($parts[1]);
+                    $name = strtolower(trim($parts[0]));
+                    $value = trim($parts[1]);
+                    $headers[$name] = isset($headers[$name]) ? $headers[$name] . ', ' . $value : $value;
                 }
 
                 return $length;
@@ -336,13 +351,20 @@ final class HttpCimdFetcher implements CimdFetcher
 
     private static function cacheControlMaxAge(string $cacheControl): ?int
     {
-        if (preg_match('/\b(?:no-store|no-cache|private)\b/', $cacheControl) === 1) {
-            return 0;
+        $directives = array_map('trim', explode(',', $cacheControl));
+        foreach ($directives as $directive) {
+            if (preg_match('/^(?:no-store|no-cache|private)(?:\s*=|$)/', $directive) === 1) {
+                return 0;
+            }
         }
 
-        return preg_match('/\bmax-age\s*=\s*(\d+)/', $cacheControl, $matches) === 1
-            ? (int) $matches[1]
-            : null;
+        foreach ($directives as $directive) {
+            if (preg_match('/^max-age\s*=\s*(\d+)$/', $directive, $matches) === 1) {
+                return (int) $matches[1];
+            }
+        }
+
+        return null;
     }
 
     /**

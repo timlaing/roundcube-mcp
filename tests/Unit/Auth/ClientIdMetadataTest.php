@@ -75,6 +75,29 @@ final class ClientIdMetadataTest extends TestCase
         self::assertSame(1, $fetcher->calls);
     }
 
+    public function testZeroTtlBypassesCacheReads(): void
+    {
+        $fetcher = new FakeCimdFetcher();
+        $fetcher->add(self::CLIENT_ID, self::document());
+        $cache = new FakeCimdCache();
+        $cache->set(hash('sha256', self::CLIENT_ID), [
+            'identifier' => self::CLIENT_ID,
+            'name' => 'Stale Name',
+            'redirectUris' => ['http://127.0.0.1/callback'],
+            'grantTypes' => ['authorization_code'],
+        ], 300);
+        $resolver = new ClientIdMetadata(
+            Config::fromArray(['roundcube_mcp_allow_cimd' => true, 'roundcube_mcp_cimd_cache_ttl' => 0]),
+            $fetcher,
+            $cache
+        );
+
+        $client = $resolver->resolve(self::CLIENT_ID);
+        self::assertInstanceOf(Client::class, $client);
+        self::assertSame('Synthetic MCP Client', $client->getName());
+        self::assertSame(1, $fetcher->calls);
+    }
+
     public function testDisabledGateAndInvalidUrlsFailClosed(): void
     {
         $fetcher = new FakeCimdFetcher();
