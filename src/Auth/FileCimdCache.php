@@ -22,7 +22,7 @@ final class FileCimdCache implements CimdCache
     public function get(string $key): ?array
     {
         $file = $this->path($key);
-        if (!is_file($file) || is_link($file) || !is_readable($file)) {
+        if (is_link($this->directory) || !is_file($file) || is_link($file) || !is_readable($file)) {
             return null;
         }
 
