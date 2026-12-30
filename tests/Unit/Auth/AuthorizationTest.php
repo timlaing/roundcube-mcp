@@ -9,6 +9,7 @@ use League\OAuth2\Server\ResourceServer;
 use PHPUnit\Framework\TestCase;
 use RoundcubeMcp\Auth\Authorization;
 use RoundcubeMcp\Config;
+use RoundcubeMcp\Tests\Support\FakeCimdFetcher;
 use RoundcubeMcp\Exception\PluginException;
 use RoundcubeMcp\Storage\Repository;
 use RoundcubeMcp\Tests\Support\FakeDbState;
@@ -36,10 +37,18 @@ final class AuthorizationTest extends TestCase
 
     protected function tearDown(): void
     {
+        @chmod($this->dir, 0700);
         foreach (glob($this->dir . '/*') ?: [] as $file) {
             @unlink($file);
         }
         @rmdir($this->dir);
+
+        $cacheDir = sys_get_temp_dir() . '/roundcube-mcp-cimd-'
+            . substr(hash('sha256', $this->dir . "\0" . ''), 0, 16);
+        foreach (glob($cacheDir . '/*') ?: [] as $file) {
+            @unlink($file);
+        }
+        @rmdir($cacheDir);
     }
 
     public function testBuildsAuthorizationAndResourceServer(): void
@@ -54,6 +63,48 @@ final class AuthorizationTest extends TestCase
 
         self::assertInstanceOf(AuthorizationServer::class, $service->authorizationServer());
         self::assertInstanceOf(ResourceServer::class, $service->resourceServer());
+    }
+
+    public function testCimdCacheWorksWithReadOnlyKeyDirectory(): void
+    {
+        $clientId = 'https://client.example.test/oauth/client.json';
+        chmod($this->dir, 0550);
+        $fetcher = new FakeCimdFetcher();
+        $fetcher->add($clientId, [
+            'client_id' => $clientId,
+            'client_name' => 'Synthetic CIMD Client',
+            'redirect_uris' => ['http://127.0.0.1/callback'],
+            'grant_types' => ['authorization_code', 'refresh_token'],
+            'response_types' => ['code'],
+            'token_endpoint_auth_method' => 'none',
+        ]);
+        $config = Config::fromArray([
+            'roundcube_mcp_oauth_key_dir' => $this->dir,
+            'roundcube_mcp_allow_cimd' => true,
+            'roundcube_mcp_cimd_cache_ttl' => 300,
+        ]);
+        $authorization = new Authorization(
+            new Repository(static fn (): \rcube_db => new \rcube_db()),
+            $config,
+            $fetcher
+        );
+        $server = $authorization->authorizationServer();
+        $psr17 = new \Nyholm\Psr7\Factory\Psr17Factory();
+        $query = http_build_query([
+            'response_type' => 'code',
+            'client_id' => $clientId,
+            'redirect_uri' => 'http://127.0.0.1/callback',
+            'scope' => 'mail.read',
+            'state' => 'synthetic-state',
+            'code_challenge' => str_repeat('a', 43),
+            'code_challenge_method' => 'S256',
+        ]);
+        $request = $psr17->createServerRequest('GET', 'https://mcp.example.test/mcp.php?route=authorize&' . $query);
+
+        self::assertSame($clientId, $server->validateAuthorizationRequest($request)->getClient()->getIdentifier());
+        self::assertSame($clientId, $server->validateAuthorizationRequest($request)->getClient()->getIdentifier());
+        self::assertSame(1, $fetcher->calls);
+        self::assertSame([], glob($this->dir . '/cimd-cache*') ?: []);
     }
 
     public function testFailsClosedWithoutKeyDir(): void

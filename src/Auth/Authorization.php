@@ -8,6 +8,9 @@ use League\OAuth2\Server\AuthorizationServer;
 use League\OAuth2\Server\CryptKey;
 use League\OAuth2\Server\Grant\AuthCodeGrant;
 use League\OAuth2\Server\ResourceServer;
+use RoundcubeMcp\Auth\ClientIdMetadata;
+use RoundcubeMcp\Auth\FileCimdCache;
+use RoundcubeMcp\Auth\HttpCimdFetcher;
 use RoundcubeMcp\Auth\Repositories\AccessTokenRepository;
 use RoundcubeMcp\Auth\Repositories\AuthCodeRepository;
 use RoundcubeMcp\Auth\Repositories\ClientRepository;
@@ -27,12 +30,13 @@ final class Authorization
     public function __construct(
         private readonly Repository $repository,
         private readonly Config $config,
+        private readonly ?CimdFetcher $cimdFetcher = null,
     ) {
     }
 
     public function authorizationServer(): AuthorizationServer
     {
-        $clientRepository = new ClientRepository($this->repository);
+        $clientRepository = new ClientRepository($this->repository, $this->clientIdMetadata());
         $scopeRepository = new ScopeRepository($this->repository);
         $accessTokenRepository = new AccessTokenRepository($this->repository);
         $authCodeRepository = new AuthCodeRepository($this->repository);
@@ -67,6 +71,19 @@ final class Authorization
         return new ResourceServer(
             $accessTokenRepository,
             $this->publicKey()
+        );
+    }
+
+    private function clientIdMetadata(): ClientIdMetadata
+    {
+        // The key directory is read-only for the web server in documented installs.
+        $cacheDir = sys_get_temp_dir() . '/roundcube-mcp-cimd-'
+            . substr(hash('sha256', $this->config->oauthKeyDir() . "\0" . $this->config->publicBaseUrl()), 0, 16);
+
+        return new ClientIdMetadata(
+            $this->config,
+            $this->cimdFetcher ?? new HttpCimdFetcher(),
+            new FileCimdCache($cacheDir)
         );
     }
 

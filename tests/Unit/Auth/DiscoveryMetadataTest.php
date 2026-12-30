@@ -190,6 +190,19 @@ final class DiscoveryMetadataTest extends TestCase
         );
     }
 
+    public function testCimdDiscoveryFlagFollowsConfigGate(): void
+    {
+        $base = ['roundcube_mcp_public_base_url' => 'https://mail.example.test'];
+        self::assertArrayNotHasKey(
+            'client_id_metadata_document_supported',
+            (new DiscoveryMetadata(Config::fromArray($base)))->authorizationServerMetadata()
+        );
+        self::assertTrue(
+            (new DiscoveryMetadata(Config::fromArray($base + ['roundcube_mcp_allow_cimd' => true])))
+                ->authorizationServerMetadata()['client_id_metadata_document_supported']
+        );
+    }
+
     public function testUppercaseHostIsCanonicalisedAndIpv6IsSupported(): void
     {
         $upper = new DiscoveryMetadata(Config::fromArray([

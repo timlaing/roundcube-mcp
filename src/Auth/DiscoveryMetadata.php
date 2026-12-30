@@ -182,6 +182,9 @@ final class DiscoveryMetadata
         if ($scopes !== []) {
             $metadata['scopes_supported'] = $scopes;
         }
+        if ($this->config->allowCimd()) {
+            $metadata['client_id_metadata_document_supported'] = true;
+        }
 
         return $metadata;
     }

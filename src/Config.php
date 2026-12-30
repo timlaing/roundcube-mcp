@@ -64,6 +64,22 @@ final class Config // NOSONAR - single flat settings accessor for a small plugin
     }
 
     /**
+     * Allow OAuth clients whose client_id is an HTTPS Client ID Metadata Document.
+     */
+    public function allowCimd(): bool
+    {
+        return $this->bool('allow_cimd', false);
+    }
+
+    /**
+     * Upper bound for caching validated CIMD documents, in seconds.
+     */
+    public function cimdCacheTtl(): int
+    {
+        return $this->int('cimd_cache_ttl', 300, 0, 3600);
+    }
+
+    /**
      * Required HTTPS base URL for OAuth. Empty means "not configured".
      *
      * Only an HTTPS origin with an optional path is accepted; userinfo, query,

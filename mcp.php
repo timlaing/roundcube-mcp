@@ -241,9 +241,22 @@ try {
             )), '+/', '-_'), '=');
 
             if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+                $displayName = $client->getName() !== '' ? $client->getName() : $clientId;
+                $host = \RoundcubeMcp\Auth\CimdConsent::host($clientId);
                 $html = '<!doctype html><html lang="en"><meta charset="utf-8"><title>MCP consent</title>'
-                    . '<h1>Allow AI access</h1><p>' . $esc($client->getName() !== '' ? $client->getName() : $clientId)
-                    . ' requests access to your mailbox.</p><form method="post">'
+                    . '<h1>Allow AI access</h1><p>' . $esc($displayName);
+                if ($host !== '') {
+                    $html .= ' (' . $esc($host) . ')';
+                }
+                $html .= ' requests access to your mailbox.</p>';
+                if ($host !== '') {
+                    $html .= '<p>Client ID: <code>' . $esc($clientId) . '</code></p>';
+                    if (\RoundcubeMcp\Auth\CimdConsent::isFirstTimeHost($clientId, $repository->getGrants($userId))) {
+                        $html .= '<p><strong>Warning:</strong> This client host has not been approved before. '
+                            . 'Only approve if you trust ' . $esc($host) . '.</p>';
+                    }
+                }
+                $html .= '<form method="post">'
                     . '<input type="hidden" name="_token" value="' . $esc($csrf) . '">';
                 foreach ($authRequest->getScopes() as $scope) {
                     $id = $scope->getIdentifier();

@@ -18,6 +18,8 @@ final class ConfigTest extends TestCase
         self::assertFalse($config->allowSend());
         self::assertFalse($config->allowAttachments());
         self::assertTrue($config->allowContacts());
+        self::assertFalse($config->allowCimd());
+        self::assertSame(300, $config->cimdCacheTtl());
         self::assertSame('', $config->publicBaseUrl());
         self::assertSame(10, $config->sendLimitPerHour());
         self::assertSame(25, $config->pageSizeDefault());
@@ -36,11 +38,15 @@ final class ConfigTest extends TestCase
             'roundcube_mcp_public_base_url' => 'https://mail.example.test/mcp/',
             'roundcube_mcp_send_limit_per_hour' => 3,
             'roundcube_mcp_trusted_proxies' => ['127.0.0.1', ' 10.0.0.1 '],
+            'roundcube_mcp_allow_cimd' => true,
+            'roundcube_mcp_cimd_cache_ttl' => 120,
         ]);
 
         self::assertTrue($config->enabled());
         self::assertFalse($config->readOnly());
         self::assertTrue($config->allowSend());
+        self::assertTrue($config->allowCimd());
+        self::assertSame(120, $config->cimdCacheTtl());
         self::assertSame('https://mail.example.test/mcp', $config->publicBaseUrl());
         self::assertSame(3, $config->sendLimitPerHour());
         self::assertSame(['127.0.0.1', '10.0.0.1'], $config->trustedProxies());
@@ -52,11 +58,13 @@ final class ConfigTest extends TestCase
             'roundcube_mcp_enabled' => 'yes',
             'roundcube_mcp_read_only' => 0,
             'roundcube_mcp_allow_send' => 1,
+            'roundcube_mcp_allow_cimd' => 'true',
         ]);
 
         self::assertFalse($config->enabled());
         self::assertTrue($config->readOnly());
         self::assertFalse($config->allowSend());
+        self::assertFalse($config->allowCimd());
     }
 
     public function testOutOfRangeIntegersFallBackToDefaults(): void
@@ -147,6 +155,7 @@ final class ConfigTest extends TestCase
             'roundcube_mcp_page_size_max' => 50,
             'roundcube_mcp_max_request_bytes' => 2048,
             'roundcube_mcp_request_timeout_seconds' => 15,
+            'roundcube_mcp_cimd_cache_ttl' => 99999,
         ]);
 
         self::assertSame(['mail.read'], $config->allowedScopes());
@@ -162,5 +171,6 @@ final class ConfigTest extends TestCase
         self::assertSame(65536, $config->maxAttachmentTextBytes());
         self::assertSame(30, $config->auditRetentionDays());
         self::assertSame('Drafts', $config->stringValue('drafts_folder', 'Drafts'));
+        self::assertSame(300, $config->cimdCacheTtl());
     }
 }

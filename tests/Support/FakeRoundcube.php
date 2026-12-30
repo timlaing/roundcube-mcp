@@ -15,9 +15,13 @@ namespace RoundcubeMcp\Tests\Support {
         /** @var array<string, list<array<string, mixed>>> */
         public array $rows = [];
 
+        /** @var list<string> */
+        public array $scripts = [];
+
         public function reset(): void
         {
             $this->rows = [];
+            $this->scripts = [];
         }
 
         /**
@@ -38,6 +42,7 @@ namespace {
         public string $db_provider = 'sqlite';
         public static ?FakeDbState $state = null;
         public bool $fail = false;
+        public bool $failOnVersionInsert = false;
 
         public function table_name(string $name, bool $quoted = false): string
         {
@@ -46,6 +51,9 @@ namespace {
 
         public function exec_script(string $sql): bool
         {
+            self::$state ??= new FakeDbState();
+            self::$state->scripts[] = $sql;
+
             return !$this->fail;
         }
 
@@ -66,6 +74,9 @@ namespace {
             }
             self::$state ??= new FakeDbState();
             $sql = (string) array_shift($args);
+            if ($this->failOnVersionInsert && str_starts_with($sql, 'INSERT INTO roundcube_mcp_schema')) {
+                return false;
+            }
             $table = $this->extractTable($sql);
 
             if ($table === '') {
@@ -143,6 +154,9 @@ namespace {
             }
             if (str_contains($sql, 'ORDER BY id DESC LIMIT')) {
                 $rows = array_reverse($rows);
+            }
+            if (str_contains($sql, 'ORDER BY version DESC')) {
+                usort($rows, static fn (array $a, array $b): int => (int) $b['version'] <=> (int) $a['version']);
             }
             if (preg_match('/LIMIT (\d+)/', $sql, $m) === 1) {
                 $rows = array_slice($rows, 0, (int) $m[1]);
@@ -483,9 +497,11 @@ namespace {
 
     class rcmail_utils // NOSONAR - test double
     {
+        public static ?rcube_db $db = null;
+
         public static function db(): rcube_db
         {
-            return new rcube_db();
+            return self::$db ?? new rcube_db();
         }
     }
 

@@ -88,6 +88,8 @@ final class ScaffoldTest extends TestCase
         self::assertTrue($config['roundcube_mcp_read_only']);
         self::assertFalse($config['roundcube_mcp_allow_send']);
         self::assertFalse($config['roundcube_mcp_allow_attachments']);
+        self::assertFalse($config['roundcube_mcp_allow_cimd']);
+        self::assertSame(300, $config['roundcube_mcp_cimd_cache_ttl']);
         self::assertSame([], $config['roundcube_mcp_default_folders']);
         self::assertSame([], $config['roundcube_mcp_trusted_proxies']);
 
@@ -103,6 +105,15 @@ final class ScaffoldTest extends TestCase
 
             self::assertStringContainsString('roundcube_mcp_schema', $sql, $file);
             self::assertStringNotContainsString('DROP', strtoupper($sql), $file);
+        }
+
+        $sqlite = (string) file_get_contents($this->root('SQL/sqlite.initial.sql'));
+        foreach (['idx_roundcube_mcp_grants_client', 'idx_roundcube_mcp_activity_client'] as $index) {
+            self::assertStringContainsString($index, $sqlite);
+        }
+
+        foreach (['SQL/mysql.initial.sql', 'SQL/updates/mysql/0004-cimd-client-id.sql'] as $file) {
+            self::assertStringContainsString('utf8mb4_bin', (string) file_get_contents($this->root($file)), $file);
         }
     }
 
