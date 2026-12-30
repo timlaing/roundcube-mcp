@@ -130,14 +130,16 @@ final class FileCimdCache implements CimdCache
 
     private function ensureDirectory(): bool
     {
-        if ($this->isSafeDirectory()) {
-            return is_writable($this->directory);
-        }
+        return $this->isSafeDirectory()
+            ? is_writable($this->directory)
+            : $this->createSafeDirectory();
+    }
 
+    private function createSafeDirectory(): bool
+    {
         if (file_exists($this->directory) || is_link($this->directory)) {
             return false;
         }
-
         if (!@mkdir($this->directory, 0700, true) || !@chmod($this->directory, 0700)) {
             return false;
         }
