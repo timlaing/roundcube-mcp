@@ -78,8 +78,8 @@ def main() -> int:
     assert asm["issuer"] == PUBLIC_BASE, asm
     assert asm["authorization_endpoint"] == PUBLIC_BASE + "/mcp.php?route=authorize", asm
     assert asm["token_endpoint"] == PUBLIC_BASE + "/mcp.php?route=token", asm
-    status, body, _ = get(BASE + "/.well-known/oauth-authorization-server")
-    assert status == 200 and json.loads(body)["issuer"] == PUBLIC_BASE
+    status, _, _ = get(BASE + "/.well-known/oauth-authorization-server")
+    assert status == 404, status
 
     status, _, headers = get(PLUGIN + "/mcp.php?route=mcp")
     assert status == 401, f"expected 401 challenge, got {status}"

@@ -111,7 +111,9 @@ if ($base === '') {
 $baseParts = parse_url($base);
 $expectedHost = strtolower((string) ($baseParts['host'] ?? ''));
 $host = strtolower((string) ($_SERVER['HTTP_HOST'] ?? ''));
-$actualHost = explode(':', $host)[0];
+$actualHost = str_starts_with($host, '[')
+    ? (string) parse_url('http://' . $host, PHP_URL_HOST)
+    : explode(':', $host)[0];
 
 if ($actualHost !== $expectedHost) {
     http_response_code(400);

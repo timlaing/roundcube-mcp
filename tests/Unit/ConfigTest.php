@@ -89,11 +89,22 @@ final class ConfigTest extends TestCase
             'http://mail.example.test', 'mail.example.test', '', 'ftp://x', 'https://',
             'https://user:pass@mail.example.test', 'https://mail.example.test?x=1',
             'https://mail.example.test#frag', 'https://bad host',
-            'https://mail.example.test:99999', 42,
+            'https://mail.example.test:99999', 'https://mail.example.test:0',
+            'https://[not-ipv6]:8443', "https://mail.example.test\r\nX: y",
+            'https://...', 42,
         ] as $value) {
             $config = Config::fromArray(['roundcube_mcp_public_base_url' => $value]);
             self::assertSame('', $config->publicBaseUrl());
         }
+    }
+
+    public function testBaseUrlCanonicalisesHostCase(): void
+    {
+        $config = Config::fromArray([
+            'roundcube_mcp_public_base_url' => 'HTTPS://MAIL.EXAMPLE.TEST:8443/Plugins/',
+        ]);
+
+        self::assertSame('https://mail.example.test:8443/Plugins', $config->publicBaseUrl());
     }
 
     public function testTrustedProxiesFilterInvalidEntries(): void

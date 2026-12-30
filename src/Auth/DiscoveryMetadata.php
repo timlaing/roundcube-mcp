@@ -105,7 +105,10 @@ final class DiscoveryMetadata
     }
 
     /**
-     * Allowed RFC 8414 well-known paths (root and issuer path-aware variant).
+     * Allowed RFC 8414 well-known paths derived from the issuer identifier.
+     *
+     * Only the path-matched URL is served so the returned issuer always equals
+     * the identifier used to construct the well-known URL (RFC 8414 section 3.3).
      *
      * @return list<string>
      */
@@ -116,13 +119,7 @@ final class DiscoveryMetadata
             return [];
         }
 
-        $paths = [self::AUTHORIZATION_SERVER_WELL_KNOWN];
-        $basePath = $this->basePath($parts);
-        if ($basePath !== '') {
-            $paths[] = self::AUTHORIZATION_SERVER_WELL_KNOWN . $basePath;
-        }
-
-        return $paths;
+        return [self::AUTHORIZATION_SERVER_WELL_KNOWN . $this->basePath($parts)];
     }
 
     /**
@@ -150,12 +147,17 @@ final class DiscoveryMetadata
             return [];
         }
 
-        return [
+        $metadata = [
             'resource' => $resource,
             'authorization_servers' => [$base],
-            'scopes_supported' => $this->config->allowedScopes(),
             'bearer_methods_supported' => ['header'],
         ];
+        $scopes = $this->config->allowedScopes();
+        if ($scopes !== []) {
+            $metadata['scopes_supported'] = $scopes;
+        }
+
+        return $metadata;
     }
 
     /**
@@ -173,7 +175,7 @@ final class DiscoveryMetadata
             return [];
         }
 
-        return [
+        $metadata = [
             'issuer' => $base,
             'authorization_endpoint' => $base . '/mcp.php?route=authorize',
             'token_endpoint' => $base . '/mcp.php?route=token',
@@ -182,8 +184,13 @@ final class DiscoveryMetadata
             'grant_types_supported' => ['authorization_code', 'refresh_token'],
             'code_challenge_methods_supported' => ['S256'],
             'token_endpoint_auth_methods_supported' => ['none', 'client_secret_basic'],
-            'scopes_supported' => $this->config->allowedScopes(),
         ];
+        $scopes = $this->config->allowedScopes();
+        if ($scopes !== []) {
+            $metadata['scopes_supported'] = $scopes;
+        }
+
+        return $metadata;
     }
 
     /**
@@ -198,9 +205,13 @@ final class DiscoveryMetadata
         }
 
         $challenge = 'Bearer resource_metadata=' . $this->quoted($url);
-        $scopes = implode(' ', $this->config->allowedScopes());
-        if ($scopes !== '') {
-            $challenge .= ', scope=' . $this->quoted($scopes);
+        // RFC 6750 section 3 scope charset; fail closed on malformed values.
+        $scopes = array_values(array_filter(
+            $this->config->allowedScopes(),
+            static fn (string $scope): bool => preg_match('/^[!#-\[\]-~]+$/', $scope) === 1
+        ));
+        if ($scopes !== []) {
+            $challenge .= ', scope="' . implode(' ', $scopes) . '"';
         }
 
         return $challenge;

@@ -40,16 +40,16 @@ final class DiscoveryMetadataTest extends TestCase
             '/.well-known/oauth-protected-resource/plugins/roundcube_mcp/mcp.php?route=mcp'
                 => 'https://mail.example.test/plugins/roundcube_mcp/mcp.php?route=mcp',
         ], $discovery->protectedResourceWellKnownPaths());
-        self::assertSame([
-            '/.well-known/oauth-authorization-server',
-            '/.well-known/oauth-authorization-server/plugins/roundcube_mcp',
-        ], $discovery->authorizationServerWellKnownPaths());
+        self::assertSame(
+            ['/.well-known/oauth-authorization-server/plugins/roundcube_mcp'],
+            $discovery->authorizationServerWellKnownPaths()
+        );
 
         $expected = [
             'resource' => 'https://mail.example.test/plugins/roundcube_mcp/mcp.php?route=mcp',
             'authorization_servers' => ['https://mail.example.test/plugins/roundcube_mcp'],
-            'scopes_supported' => ['mail.read', 'folders.read'],
             'bearer_methods_supported' => ['header'],
+            'scopes_supported' => ['mail.read', 'folders.read'],
         ];
         self::assertSame($expected, $discovery->protectedResourceMetadata());
         self::assertSame(
@@ -159,18 +159,55 @@ final class DiscoveryMetadataTest extends TestCase
         }
     }
 
-    public function testChallengeQuotesScopeValues(): void
+    public function testChallengeOmitsMalformedScopes(): void
     {
         $discovery = new DiscoveryMetadata(Config::fromArray([
             'roundcube_mcp_public_base_url' => 'https://mail.example.test',
-            'roundcube_mcp_allowed_scopes' => ['mail.read"', 'folders.read'],
+            'roundcube_mcp_allowed_scopes' => ['mail.read"', 'folders\\read', 'folders.read'],
         ]));
 
         self::assertSame(
             'Bearer resource_metadata="https://mail.example.test'
                 . '/.well-known/oauth-protected-resource/mcp.php?route=mcp", '
-                . 'scope="mail.read\\" folders.read"',
+                . 'scope="folders.read"',
             $discovery->challengeHeader()
+        );
+    }
+
+    public function testEmptyScopesAreOmittedFromMetadataAndChallenge(): void
+    {
+        $discovery = new DiscoveryMetadata(Config::fromArray([
+            'roundcube_mcp_public_base_url' => 'https://mail.example.test',
+            'roundcube_mcp_allowed_scopes' => [],
+        ]));
+
+        self::assertArrayNotHasKey('scopes_supported', $discovery->protectedResourceMetadata());
+        self::assertArrayNotHasKey('scopes_supported', $discovery->authorizationServerMetadata());
+        self::assertSame(
+            'Bearer resource_metadata="https://mail.example.test'
+                . '/.well-known/oauth-protected-resource/mcp.php?route=mcp"',
+            $discovery->challengeHeader()
+        );
+    }
+
+    public function testUppercaseHostIsCanonicalisedAndIpv6IsSupported(): void
+    {
+        $upper = new DiscoveryMetadata(Config::fromArray([
+            'roundcube_mcp_public_base_url' => 'HTTPS://MAIL.EXAMPLE.TEST/plugins/roundcube_mcp',
+        ]));
+        self::assertSame('https://mail.example.test/plugins/roundcube_mcp', $upper->issuer());
+        self::assertSame(
+            'https://mail.example.test/plugins/roundcube_mcp/mcp.php?route=mcp',
+            $upper->resource()
+        );
+
+        $ipv6 = new DiscoveryMetadata(Config::fromArray([
+            'roundcube_mcp_public_base_url' => 'https://[::1]:8443',
+        ]));
+        self::assertSame('https://[::1]:8443', $ipv6->issuer());
+        self::assertSame(
+            'https://[::1]:8443/.well-known/oauth-authorization-server',
+            $ipv6->authorizationServerMetadataUrl()
         );
     }
 }

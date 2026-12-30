@@ -79,17 +79,13 @@ final class Config // NOSONAR - single flat settings accessor for a small plugin
 
         $value = rtrim(trim($value), '/');
 
-        if ($value === '' || !str_starts_with($value, 'https://')) {
+        $hasControlChars = preg_match('/[\x00-\x1F\x7F]/', $value) === 1;
+        if ($value === '' || strncasecmp($value, 'https://', 8) !== 0 || $hasControlChars) {
             return '';
         }
 
         $parts = parse_url($value);
         if (!is_array($parts)) {
-            return '';
-        }
-
-        $host = (string) ($parts['host'] ?? '');
-        if ($host === '' || preg_match('/^[a-zA-Z0-9.:\-\[\]]+$/', $host) !== 1) {
             return '';
         }
 
@@ -99,7 +95,26 @@ final class Config // NOSONAR - single flat settings accessor for a small plugin
             }
         }
 
-        return $value;
+        $host = (string) ($parts['host'] ?? '');
+        if (str_starts_with($host, '[') && str_ends_with($host, ']')) {
+            $ipv6 = substr($host, 1, -1);
+            if (filter_var($ipv6, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) === false) {
+                return '';
+            }
+        } elseif (preg_match('/^[a-zA-Z0-9](?:[a-zA-Z0-9.\-]*[a-zA-Z0-9])?$/', $host) !== 1) {
+            return '';
+        }
+
+        if (isset($parts['port']) && $parts['port'] < 1) {
+            return '';
+        }
+
+        // Canonicalise scheme and host so issuer and well-known comparisons
+        // are code-point identical for clients (RFC 8414 / RFC 9728).
+        return strtolower((string) ($parts['scheme'] ?? 'https')) . '://'
+            . strtolower($host)
+            . (isset($parts['port']) ? ':' . $parts['port'] : '')
+            . (string) ($parts['path'] ?? '');
     }
 
     public function sendLimitPerHour(): int
