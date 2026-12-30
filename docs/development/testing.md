@@ -59,3 +59,21 @@ docker compose -f dev/vps/compose.yml down -v
 Host ports can be overridden with the `VPS_*_PORT` variables (pass matching
 `VPS_BASE` and GreenMail ports to the fixture/flow scripts). This stack also
 uses synthetic-only fixtures and never touches real mail.
+
+## Authenticated HTTP MCP (enabled endpoint)
+
+`scripts/test-mcp.sh` boots the same synthetic `dev/vps/compose.yml` stack but
+enables the plugin's authenticated HTTP endpoint and runs `dev/vps/flow-test.py`
+against it. It obtains short-lived synthetic OAuth credentials via real Roundcube
+login and explicit consent, then verifies discovery, 401 handling, token
+validation, PKCE/CSRF/redirect checks, account and folder isolation, hidden
+folders, no read-side `\Seen` changes, and denied mutations/sends without side
+effects:
+
+```sh
+scripts/test-mcp.sh
+```
+
+This is the mandatory authenticated integration path in the `integration` CI job
+alongside `scripts/test-integration.sh`. Keep credentials out of stdout and
+artifacts; the runner uses unconditional volume teardown on exit.

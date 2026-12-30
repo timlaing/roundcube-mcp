@@ -38,3 +38,10 @@ messages, a thread, a small text attachment and a fictional
   concurrent tests.
 - Database matrix (MariaDB/PostgreSQL via `ROUNDCUBEMAIL_DB_TYPE`) is described
   for R14; the R02 environment uses SQLite.
+
+## Authenticated HTTP integration
+
+`scripts/test-mcp.sh` runs the same replica with the plugin enabled and exercises
+the authenticated HTTP MCP endpoint via `dev/vps/flow-test.py`. It uses
+`VPS_*_PORT` overrides (defaults `VPS_HTTP_PORT=8181`) and tears the project
+down unconditionally on exit.

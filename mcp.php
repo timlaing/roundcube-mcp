@@ -443,6 +443,15 @@ try {
             $respond(new Response(404, ['Content-Type' => JSON_CONTENT_TYPE], json_encode(['error' => 'not_found'])));
             break;
     }
+} catch (\League\OAuth2\Server\Exception\OAuthServerException $e) {
+    $response = $e->generateHttpResponse(new Response());
+    if ($response->getStatusCode() === 401) {
+        $challenge = $discovery->challengeHeader();
+        if ($challenge !== '') {
+            $response = $response->withAddedHeader('WWW-Authenticate', $challenge);
+        }
+    }
+    $respond($response);
 } catch (\Throwable $e) {
     http_response_code(500);
     echo json_encode(['error' => 'server_error', 'message' => $e->getMessage()]);
