@@ -42,6 +42,7 @@ namespace {
         public string $db_provider = 'sqlite';
         public static ?FakeDbState $state = null;
         public bool $fail = false;
+        public bool $failOnVersionInsert = false;
 
         public function table_name(string $name, bool $quoted = false): string
         {
@@ -73,6 +74,9 @@ namespace {
             }
             self::$state ??= new FakeDbState();
             $sql = (string) array_shift($args);
+            if ($this->failOnVersionInsert && str_starts_with($sql, 'INSERT INTO roundcube_mcp_schema')) {
+                return false;
+            }
             $table = $this->extractTable($sql);
 
             if ($table === '') {

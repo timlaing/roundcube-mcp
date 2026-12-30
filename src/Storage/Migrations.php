@@ -59,10 +59,16 @@ final class Migrations
                 );
             }
 
-            $db->query(
+            $recorded = $db->query(
                 'INSERT INTO ' . $db->table_name('roundcube_mcp_schema') . ' (version) VALUES (?)',
                 $targetVersion
             );
+            if (!$recorded) {
+                throw new MigrationException(
+                    "Schema update {$targetVersion} succeeded but version recording failed: "
+                    . (string) $db->is_error()
+                );
+            }
         }
     }
 

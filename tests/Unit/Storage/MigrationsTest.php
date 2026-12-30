@@ -84,6 +84,23 @@ final class MigrationsTest extends TestCase
         self::assertStringContainsString('roundcube_mcp_grants', \rcube_db::$state->scripts[1]);
     }
 
+    public function testFailedVersionInsertFailsClosed(): void
+    {
+        \rcube_db::$state = new FakeDbState();
+        $db = new \rcube_db();
+        $db->db_provider = 'sqlite';
+        $db->failOnVersionInsert = true;
+        \rcmail_utils::$db = $db;
+        \rcube_db::$state->rows['roundcube_mcp_schema'] = [['version' => '3']];
+
+        $this->expectException(MigrationException::class);
+        try {
+            (new Migrations(dirname(__DIR__, 3) . '/SQL'))->ensureSchema();
+        } finally {
+            self::assertSame(3, (new Migrations(dirname(__DIR__, 3) . '/SQL'))->schemaVersion());
+        }
+    }
+
     public function testUnreadableSqlFileFailsWithoutRecordingVersion(): void
     {
         $dir = sys_get_temp_dir() . '/rcmcp-migrations-' . bin2hex(random_bytes(6));

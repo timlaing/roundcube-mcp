@@ -53,10 +53,20 @@ final class FileCimdCacheTest extends TestCase
 
     public function testUnsafeDirectoryFailsClosed(): void
     {
-        mkdir($this->dir, 0755, true);
+        mkdir($this->dir, 0700, true);
+        chmod($this->dir, 0755);
         $cache = new FileCimdCache($this->dir);
         $cache->set('key', ['identifier' => 'x'], 60);
         self::assertSame([], glob($this->dir . '/*') ?: []);
+
+        // A forged payload placed in a 0755 directory must never be read.
+        $forged = $this->dir . '/' . hash('sha256', hash('sha256', 'key')) . '.json';
+        file_put_contents($forged, json_encode([
+            'expires' => time() + 300,
+            'entity' => ['identifier' => 'https://client.example.test/client.json'],
+        ]));
+        self::assertNull($cache->get('key'));
+        self::assertFileExists($forged);
 
         $link = $this->dir . '-link';
         symlink($this->dir, $link);

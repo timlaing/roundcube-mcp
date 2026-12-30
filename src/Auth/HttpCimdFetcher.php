@@ -334,19 +334,26 @@ final class HttpCimdFetcher implements CimdFetcher
 
     /**
      * No cache headers means no freshness bound; the configured TTL applies.
+     * An invalid Expires header means already expired (RFC 9111 section 5.3).
      *
      * @param array<string, string> $headers
      */
     private static function cacheMaxAge(array $headers): ?int
     {
+        $age = isset($headers['age']) ? trim($headers['age']) : '';
+        $ageSeconds = $age !== '' && ctype_digit($age) ? (int) $age : 0;
         $control = self::cacheControlMaxAge(strtolower((string) ($headers['cache-control'] ?? '')));
         if ($control !== null) {
-            return $control;
+            return max(0, $control - $ageSeconds);
         }
 
-        $expires = isset($headers['expires']) ? strtotime($headers['expires']) : false;
+        if (!array_key_exists('expires', $headers)) {
+            return null;
+        }
 
-        return $expires === false ? null : max(0, $expires - time());
+        $expires = strtotime((string) $headers['expires']);
+
+        return $expires === false ? 0 : max(0, $expires - time() - $ageSeconds);
     }
 
     private static function cacheControlMaxAge(string $cacheControl): ?int

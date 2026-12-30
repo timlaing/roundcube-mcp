@@ -266,6 +266,19 @@ final class HttpCimdFetcherTest extends TestCase
             HttpCimdFetcher::parseResponse(200, ['cache-control' => 'public, max-age = 45'], $body)['maxAge']
         );
 
+        self::assertSame(
+            20,
+            HttpCimdFetcher::parseResponse(200, ['cache-control' => 'max-age=30', 'age' => '10'], $body)['maxAge']
+        );
+        self::assertSame(
+            0,
+            HttpCimdFetcher::parseResponse(200, ['cache-control' => 'max-age=10', 'age' => '30'], $body)['maxAge']
+        );
+        self::assertSame(
+            0,
+            HttpCimdFetcher::parseResponse(200, ['expires' => '0'], $body)['maxAge']
+        );
+
         $noHeaders = HttpCimdFetcher::parseResponse(200, [], $body);
         self::assertNull($noHeaders['maxAge']);
     }

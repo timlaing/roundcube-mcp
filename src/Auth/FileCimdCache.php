@@ -22,7 +22,7 @@ final class FileCimdCache implements CimdCache
     public function get(string $key): ?array
     {
         $file = $this->path($key);
-        if (is_link($this->directory) || !is_file($file) || is_link($file) || !is_readable($file)) {
+        if (!$this->isSafeDirectory() || !is_file($file) || is_link($file) || !is_readable($file)) {
             return null;
         }
 
@@ -115,18 +115,33 @@ final class FileCimdCache implements CimdCache
         return $this->directory . '/' . hash('sha256', $key) . '.json';
     }
 
-    private function ensureDirectory(): bool
+    private function isSafeDirectory(): bool
     {
-        if (is_link($this->directory)) {
+        clearstatcache(true, $this->directory);
+        if (is_link($this->directory) || !is_dir($this->directory) || !function_exists('posix_geteuid')) {
             return false;
         }
 
-        if (is_dir($this->directory)) {
-            $mode = @fileperms($this->directory);
+        $mode = @fileperms($this->directory);
 
-            return $mode !== false && ($mode & 0777) === 0700 && is_writable($this->directory);
+        return $mode !== false && ($mode & 0777) === 0700
+            && @fileowner($this->directory) === posix_geteuid();
+    }
+
+    private function ensureDirectory(): bool
+    {
+        if ($this->isSafeDirectory()) {
+            return is_writable($this->directory);
         }
 
-        return @mkdir($this->directory, 0700, true) && @chmod($this->directory, 0700);
+        if (file_exists($this->directory) || is_link($this->directory)) {
+            return false;
+        }
+
+        if (!@mkdir($this->directory, 0700, true) || !@chmod($this->directory, 0700)) {
+            return false;
+        }
+
+        return $this->isSafeDirectory();
     }
 }
