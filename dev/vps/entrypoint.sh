@@ -29,6 +29,9 @@ cat > "${RC_ROOT}/config/config.inc.php" <<PHP
 # Synthetic-only plugin settings: HTTPS-looking public base URL for discovery
 # tests, with the local HTTP port so Host checks match the replica.
 \$config['roundcube_mcp_enabled'] = true;
+\$config['roundcube_mcp_read_only'] = true;
+\$config['roundcube_mcp_allow_send'] = false;
+\$config['roundcube_mcp_hidden_folders'] = ['Private/Nested'];
 \$config['roundcube_mcp_public_base_url'] = 'https://127.0.0.1:${VPS_HTTP_PORT:-8180}/plugins/roundcube_mcp';
 \$config['roundcube_mcp_oauth_key_dir'] = '/etc/roundcube-mcp/keys';
 \$config['roundcube_mcp_credential_key_file'] = '/etc/roundcube-mcp/credential.key';
@@ -96,7 +99,9 @@ php -r '
     ]);
     $repo = new RoundcubeMcp\Storage\Repository();
     (new RoundcubeMcp\Storage\Migrations("/var/www/roundcube/plugins/roundcube_mcp/SQL"))->ensureSchema();
-    (new RoundcubeMcp\Auth\Credentials($repo, $config))->store("1", "alice@example.test", "alice-pw");
+    $credentials = new RoundcubeMcp\Auth\Credentials($repo, $config);
+    $credentials->store("1", "alice@example.test", "alice-pw");
+    $credentials->store("2", "bob@example.test", "bob-pw");
 '
 
 # Route standard RFC 8414 / RFC 9728 well-known URLs through the existing

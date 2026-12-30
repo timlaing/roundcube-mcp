@@ -1,6 +1,6 @@
 # Synthetic replica of an Ubuntu 26.04.1 VPS running Roundcube 1.6.11.
 # Development/testing only: never point at real mail or a real Roundcube install.
-FROM ubuntu:26.04
+FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
 
 ENV DEBIAN_FRONTEND=noninteractive
 ENV RC_VERSION=1.6.11
