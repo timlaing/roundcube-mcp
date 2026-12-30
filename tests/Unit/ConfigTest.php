@@ -98,13 +98,22 @@ final class ConfigTest extends TestCase
         }
     }
 
-    public function testBaseUrlCanonicalisesHostCase(): void
+    public function testBaseUrlCanonicalisesHostCaseAndTrailingDot(): void
     {
         $config = Config::fromArray([
             'roundcube_mcp_public_base_url' => 'HTTPS://MAIL.EXAMPLE.TEST:8443/Plugins/',
         ]);
-
         self::assertSame('https://mail.example.test:8443/Plugins', $config->publicBaseUrl());
+
+        $fqdn = Config::fromArray([
+            'roundcube_mcp_public_base_url' => 'https://mail.example.test./plugins/roundcube_mcp',
+        ]);
+        self::assertSame('https://mail.example.test/plugins/roundcube_mcp', $fqdn->publicBaseUrl());
+
+        $underscore = Config::fromArray([
+            'roundcube_mcp_public_base_url' => 'https://web_mail.example.test/plugins/roundcube_mcp',
+        ]);
+        self::assertSame('https://web_mail.example.test/plugins/roundcube_mcp', $underscore->publicBaseUrl());
     }
 
     public function testTrustedProxiesFilterInvalidEntries(): void

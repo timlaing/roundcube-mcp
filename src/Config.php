@@ -82,7 +82,7 @@ final class Config // NOSONAR - single flat settings accessor for a small plugin
         // Canonicalise scheme and host so issuer and well-known comparisons
         // are code-point identical for clients (RFC 8414 / RFC 9728).
         return strtolower((string) ($parts['scheme'] ?? 'https')) . '://'
-            . strtolower((string) $parts['host'])
+            . rtrim(strtolower((string) $parts['host']), '.')
             . (isset($parts['port']) ? ':' . $parts['port'] : '')
             . (string) ($parts['path'] ?? '');
     }
@@ -120,10 +120,29 @@ final class Config // NOSONAR - single flat settings accessor for a small plugin
         if (str_starts_with($host, '[') && str_ends_with($host, ']')) {
             $hostValid = filter_var(substr($host, 1, -1), FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false;
         } else {
-            $hostValid = preg_match('/^[a-zA-Z0-9](?:[a-zA-Z0-9.\-]*[a-zA-Z0-9])?$/', $host) === 1;
+            $hostValid = $this->hasValidHostLabels(rtrim($host, '.'));
         }
 
         return $hostValid && (!isset($parts['port']) || $parts['port'] >= 1);
+    }
+
+    /**
+     * Allow trailing-dot FQDNs and legacy underscore hostnames while rejecting
+     * empty labels and control/whitespace characters.
+     */
+    private function hasValidHostLabels(string $host): bool
+    {
+        if ($host === '') {
+            return false;
+        }
+
+        foreach (explode('.', $host) as $label) {
+            if (preg_match('/^[a-zA-Z0-9_](?:[a-zA-Z0-9_\-]*[a-zA-Z0-9_])?$/', $label) !== 1) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     public function sendLimitPerHour(): int
