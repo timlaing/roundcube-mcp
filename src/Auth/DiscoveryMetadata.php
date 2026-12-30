@@ -174,7 +174,7 @@ final class DiscoveryMetadata
             'token_endpoint' => $base . '/mcp.php?route=token',
             'revocation_endpoint' => $base . '/mcp.php?route=revoke',
             'response_types_supported' => ['code'],
-            'grant_types_supported' => ['authorization_code', 'refresh_token'],
+            'grant_types_supported' => Authorization::SUPPORTED_GRANT_TYPES,
             'code_challenge_methods_supported' => ['S256'],
             'token_endpoint_auth_methods_supported' => ['none', 'client_secret_basic'],
         ];
