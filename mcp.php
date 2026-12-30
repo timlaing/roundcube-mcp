@@ -114,7 +114,7 @@ $host = strtolower((string) ($_SERVER['HTTP_HOST'] ?? ''));
 $closeBracket = strpos($host, ']');
 if (str_starts_with($host, '[') && $closeBracket !== false) {
     $rest = substr($host, $closeBracket + 1);
-    $actualHost = $rest === '' || preg_match('/^:[0-9]+$/', $rest) === 1
+    $actualHost = $rest === '' || preg_match('/^:\d+$/', $rest) === 1
         ? substr($host, 0, $closeBracket + 1)
         : '';
 } else {
