@@ -82,7 +82,7 @@ final class Config // NOSONAR - single flat settings accessor for a small plugin
         // Canonicalise scheme and host so issuer and well-known comparisons
         // are code-point identical for clients (RFC 8414 / RFC 9728).
         return strtolower((string) ($parts['scheme'] ?? 'https')) . '://'
-            . rtrim(strtolower((string) $parts['host']), '.')
+            . $this->canonicalHost((string) $parts['host'])
             . (isset($parts['port']) ? ':' . $parts['port'] : '')
             . (string) ($parts['path'] ?? '');
     }
@@ -120,10 +120,21 @@ final class Config // NOSONAR - single flat settings accessor for a small plugin
         if (str_starts_with($host, '[') && str_ends_with($host, ']')) {
             $hostValid = filter_var(substr($host, 1, -1), FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false;
         } else {
-            $hostValid = $this->hasValidHostLabels(rtrim($host, '.'));
+            $hostValid = $this->hasValidHostLabels($this->canonicalHost($host));
         }
 
         return $hostValid && (!isset($parts['port']) || $parts['port'] >= 1);
+    }
+
+    /**
+     * Lowercase the host and strip at most one trailing root dot, so double
+     * trailing dots fail closed while valid trailing-dot FQDNs still match.
+     */
+    private function canonicalHost(string $host): string
+    {
+        $host = strtolower($host);
+
+        return str_ends_with($host, '.') ? substr($host, 0, -1) : $host;
     }
 
     /**

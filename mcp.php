@@ -81,15 +81,21 @@ if ($route === '') {
 
 // Standard well-known URLs are mapped to mcp.php by the Roundcube Apache vhost
 // using well_known_path; PATH_INFO is accepted for servers passing it through.
+$hasWellKnownParam = array_key_exists('well_known_path', $_GET);
 $wellKnownQuery = $_GET;
 $wellKnownRaw = $wellKnownQuery['well_known_path'] ?? null;
 unset($wellKnownQuery['well_known_path']);
 $wellKnownPath = '';
-if (is_string($wellKnownRaw) && $wellKnownRaw !== '') {
-    $wellKnownPath = '/' . ltrim($wellKnownRaw, '/');
-    $query = http_build_query($wellKnownQuery);
-    if ($query !== '') {
-        $wellKnownPath .= '?' . $query;
+if ($hasWellKnownParam) {
+    if (is_string($wellKnownRaw) && $wellKnownRaw !== '') {
+        $wellKnownPath = '/' . ltrim($wellKnownRaw, '/');
+        $query = http_build_query($wellKnownQuery);
+        if ($query !== '') {
+            $wellKnownPath .= '?' . $query;
+        }
+    } else {
+        // Malformed well-known parameter fails closed as a 404 below.
+        $wellKnownPath = '/';
     }
 } elseif (is_string($_SERVER['PATH_INFO'] ?? null)) {
     $info = '/' . ltrim((string) $_SERVER['PATH_INFO'], '/');

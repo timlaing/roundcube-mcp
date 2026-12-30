@@ -91,7 +91,7 @@ final class ConfigTest extends TestCase
             'https://mail.example.test#frag', 'https://bad host',
             'https://mail.example.test:99999', 'https://mail.example.test:0',
             'https://[not-ipv6]:8443', "https://mail.example.test\r\nX: y",
-            'https://...', 42,
+            'https://...', 'https://mail.example.test../plugins', 42,
         ] as $value) {
             $config = Config::fromArray(['roundcube_mcp_public_base_url' => $value]);
             self::assertSame('', $config->publicBaseUrl());

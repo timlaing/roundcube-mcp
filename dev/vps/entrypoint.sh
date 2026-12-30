@@ -102,7 +102,7 @@ php -r '
 # Route standard RFC 8414 / RFC 9728 well-known URLs through the existing
 # Roundcube Apache vhost (no extra daemon or service).
 VHOST=/etc/apache2/sites-available/000-default.conf
-if ! grep -q 'well_known_path' "$VHOST"; then
+if ! grep -q 'roundcube-mcp-well-known-rules' "$VHOST"; then
     awk -v snippet="${PLUGIN_DIR}/apache/well-known.conf" '
         /<\/VirtualHost>/ { while ((getline line < snippet) > 0) print line; close(snippet) }
         { print }
