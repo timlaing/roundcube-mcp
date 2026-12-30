@@ -107,7 +107,7 @@ final class HttpCimdFetcherTest extends TestCase
             );
 
             $result = $fetcher->fetch('https://client.example.test/client.json');
-            self::assertSame($expectedPin, $pinnedSeen);
+            self::assertSame($pinnedSeen, $expectedPin);
             self::assertSame(30, $result['maxAge']);
         }
     }
