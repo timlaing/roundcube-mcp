@@ -106,6 +106,11 @@ final class ScaffoldTest extends TestCase
             self::assertStringContainsString('roundcube_mcp_schema', $sql, $file);
             self::assertStringNotContainsString('DROP', strtoupper($sql), $file);
         }
+
+        $sqlite = (string) file_get_contents($this->root('SQL/sqlite.initial.sql'));
+        foreach (['idx_roundcube_mcp_grants_client', 'idx_roundcube_mcp_activity_client'] as $index) {
+            self::assertStringContainsString($index, $sqlite);
+        }
     }
 
     public function testLicenseIsMitWithVerifiedOwner(): void

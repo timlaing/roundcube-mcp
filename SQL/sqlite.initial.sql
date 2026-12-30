@@ -74,3 +74,7 @@ CREATE TABLE IF NOT EXISTS roundcube_mcp_activity (
 );
 CREATE INDEX IF NOT EXISTS idx_roundcube_mcp_activity_user_time
     ON roundcube_mcp_activity (user_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_roundcube_mcp_grants_client
+    ON roundcube_mcp_grants (client_id);
+CREATE INDEX IF NOT EXISTS idx_roundcube_mcp_activity_client
+    ON roundcube_mcp_activity (client_id);

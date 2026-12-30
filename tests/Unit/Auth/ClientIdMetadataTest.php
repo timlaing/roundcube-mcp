@@ -58,6 +58,23 @@ final class ClientIdMetadataTest extends TestCase
         self::assertSame(self::CLIENT_ID, $cached?->getIdentifier());
     }
 
+    public function testCachesDocumentWhenHttpHeadersOmitFreshness(): void
+    {
+        $fetcher = new FakeCimdFetcher();
+        $fetcher->add(self::CLIENT_ID, self::document(), null);
+        $cache = new FakeCimdCache();
+        $resolver = new ClientIdMetadata(
+            Config::fromArray(['roundcube_mcp_allow_cimd' => true, 'roundcube_mcp_cimd_cache_ttl' => 120]),
+            $fetcher,
+            $cache
+        );
+
+        self::assertInstanceOf(Client::class, $resolver->resolve(self::CLIENT_ID));
+        self::assertArrayHasKey(hash('sha256', self::CLIENT_ID), $cache->entries);
+        self::assertInstanceOf(Client::class, $resolver->resolve(self::CLIENT_ID));
+        self::assertSame(1, $fetcher->calls);
+    }
+
     public function testDisabledGateAndInvalidUrlsFailClosed(): void
     {
         $fetcher = new FakeCimdFetcher();

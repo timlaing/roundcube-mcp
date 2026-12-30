@@ -73,7 +73,7 @@ final class HttpCimdFetcher implements CimdFetcher
             return null;
         }
 
-        $host = (string) parse_url($url, PHP_URL_HOST);
+        $host = strtolower((string) parse_url($url, PHP_URL_HOST));
         $ips = $this->resolvedPublicIps($host);
         if ($ips === []) {
             return null;
@@ -186,7 +186,7 @@ final class HttpCimdFetcher implements CimdFetcher
     private static function hasValidMetadataAuthority(mixed $parts): bool
     {
         return is_array($parts)
-            && ($parts['scheme'] ?? '') === 'https'
+            && strtolower((string) ($parts['scheme'] ?? '')) === 'https'
             && !isset($parts['user']) && !isset($parts['pass']) && !isset($parts['fragment'])
             && (!isset($parts['port']) || $parts['port'] === 443);
     }
@@ -318,9 +318,11 @@ final class HttpCimdFetcher implements CimdFetcher
     }
 
     /**
+     * No cache headers means no freshness bound; the configured TTL applies.
+     *
      * @param array<string, string> $headers
      */
-    private static function cacheMaxAge(array $headers): int
+    private static function cacheMaxAge(array $headers): ?int
     {
         $control = self::cacheControlMaxAge(strtolower((string) ($headers['cache-control'] ?? '')));
         if ($control !== null) {
@@ -329,7 +331,7 @@ final class HttpCimdFetcher implements CimdFetcher
 
         $expires = isset($headers['expires']) ? strtotime($headers['expires']) : false;
 
-        return $expires === false ? 0 : max(0, $expires - time());
+        return $expires === false ? null : max(0, $expires - time());
     }
 
     private static function cacheControlMaxAge(string $cacheControl): ?int

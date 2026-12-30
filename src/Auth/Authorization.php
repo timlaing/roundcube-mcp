@@ -76,11 +76,9 @@ final class Authorization
 
     private function clientIdMetadata(): ClientIdMetadata
     {
-        $keyDir = $this->config->oauthKeyDir();
-        $cacheDir = $keyDir !== ''
-            ? $keyDir . '/cimd-cache'
-            : sys_get_temp_dir() . '/roundcube-mcp-cimd-'
-                . substr(hash('sha256', $this->config->publicBaseUrl()), 0, 16);
+        // The key directory is read-only for the web server in documented installs.
+        $cacheDir = sys_get_temp_dir() . '/roundcube-mcp-cimd-'
+            . substr(hash('sha256', $this->config->oauthKeyDir() . "\0" . $this->config->publicBaseUrl()), 0, 16);
 
         return new ClientIdMetadata(
             $this->config,

@@ -47,8 +47,14 @@ final class FileCimdCache implements CimdCache
         }
 
         $file = $this->path($key);
-        if (@file_put_contents($file, $payload, LOCK_EX) !== false) {
-            @chmod($file, 0600);
+        $temp = $file . '.' . bin2hex(random_bytes(6)) . '.tmp';
+        if (@file_put_contents($temp, $payload, LOCK_EX) === false) {
+            return;
+        }
+
+        @chmod($temp, 0600);
+        if (!@rename($temp, $file)) {
+            @unlink($temp);
         }
     }
 

@@ -13,6 +13,7 @@ final class HttpCimdFetcherTest extends TestCase
     {
         foreach ([
             'https://client.example.test/client.json',
+            'HTTPS://client.example.test/client.json',
             'https://client.example.test:443/oauth/client.json',
         ] as $url) {
             self::assertTrue(HttpCimdFetcher::isValidMetadataUrl($url), $url);
@@ -185,5 +186,8 @@ final class HttpCimdFetcherTest extends TestCase
             $body
         );
         self::assertSame(0, $noStore['maxAge']);
+
+        $noHeaders = HttpCimdFetcher::parseResponse(200, [], $body);
+        self::assertNull($noHeaders['maxAge']);
     }
 }

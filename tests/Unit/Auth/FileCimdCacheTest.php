@@ -37,6 +37,7 @@ final class FileCimdCacheTest extends TestCase
         );
         $files = glob($this->dir . '/*') ?: [];
         self::assertCount(1, $files);
+        self::assertStringEndsWith('.json', $files[0]);
         self::assertSame(0600, fileperms($files[0]) & 0777);
 
         // Zero TTL never writes a cache entry.
