@@ -31,6 +31,21 @@ PKCE clients (`token_endpoint_auth_method: none`) are accepted. There is no
 client identity allowlist in this iteration: the consent screen displays the
 client hostname and a first-time-host warning, and grants remain revocable.
 
+## Token revocation (RFC 7009)
+
+The revocation endpoint (`mcp.php?route=revoke`) accepts a form-encoded `token`
+and optional `token_type_hint` with client credentials via HTTP Basic or form
+parameters. Confidential clients must authenticate with their registered secret;
+public PKCE clients identify themselves with `client_id`. Client authentication
+failures receive HTTP 401, and valid tokens belonging to another client are
+refused without revocation. Unknown, malformed, expired and already-revoked
+tokens all receive an indistinguishable HTTP 200 response.
+
+Revoking an access token also revokes its paired refresh token, and revoking a
+refresh token also revokes the access token issued alongside it. "Revoke all
+apps" in Roundcube settings invalidates all access tokens, refresh tokens,
+pending authorization codes, grants and the enrolled backend credential.
+
 ## Reporting
 
 Do not open a public issue for a vulnerability - use GitHub Security

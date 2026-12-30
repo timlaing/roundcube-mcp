@@ -128,6 +128,9 @@ final class SettingsController
 
             case 'revoke_all':
                 $this->repository->revokeAccess($userId);
+                // Disconnecting all apps also retires the enrolled backend
+                // credential so no stale mailbox password remains usable.
+                $this->credentials->revoke($userId);
                 $this->activity->record($userId, 'revoke', 'ok');
                 $handled = true;
                 break;
