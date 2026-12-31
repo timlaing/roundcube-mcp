@@ -24,6 +24,7 @@ Host ports are overridable when something else is bound:
 Roundcube version: `RC_VERSION=1.7.7-apache`.
 
 - Webmail: <http://127.0.0.1:8080/> (log in as `alice@example.test` / `alice-pw`)
+- HTTPS replica: <https://127.0.0.1:8443/> (synthetic CA, see `docs/development/testing.md`)
 - Sink UI: <http://127.0.0.1:8025/>
 
 Fixtures (`seed-fixtures.py`) are entirely synthetic: plain and non-ASCII

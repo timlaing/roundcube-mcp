@@ -20,12 +20,9 @@ final class NativeAttachmentBackend implements AttachmentBackend
         }
 
         $header = $this->storage()->get_message($ref['uid'], $ref['folder']);
-        if ($header === null || !isset($header->parts) || !is_array($header->parts)) {
-            return [];
-        }
-
+        $parts = $this->messageParts($header);
         $out = [];
-        foreach ($header->parts as $part) {
+        foreach ($parts as $part) {
             if (!is_object($part)) {
                 continue;
             }
@@ -53,8 +50,9 @@ final class NativeAttachmentBackend implements AttachmentBackend
             ? null
             : $this->storage()->get_message($ref['uid'], $ref['folder']);
 
-        if (is_object($header) && isset($header->parts) && is_array($header->parts)) {
-            foreach ($header->parts as $part) {
+        $parts = $this->messageParts($header);
+        if (is_object($header)) {
+            foreach ($parts as $part) {
                 if (!is_object($part) || (string) ($part->mime_id ?? '') !== $partId) {
                     continue;
                 }
@@ -94,6 +92,25 @@ final class NativeAttachmentBackend implements AttachmentBackend
         $folder = base64_decode(strtr($parts[0], '-_', '+/'), true);
 
         return is_string($folder) && $folder !== '' ? ['folder' => $folder, 'uid' => (int) $parts[2]] : null;
+    }
+
+    /**
+     * @return array<mixed, mixed>
+     */
+    private function messageParts(mixed $header): array
+    {
+        if (is_object($header) && isset($header->parts) && is_array($header->parts)) {
+            return $header->parts;
+        }
+        if (
+            is_object($header)
+            && isset($header->structure) && is_object($header->structure)
+            && isset($header->structure->parts) && is_array($header->structure->parts)
+        ) {
+            return $header->structure->parts;
+        }
+
+        return [];
     }
 
     private function storage(): \rcube_imap

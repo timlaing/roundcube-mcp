@@ -25,12 +25,13 @@ final class NativeDraftBackend implements DraftBackend
         $headers = $this->buildHeaders($draft);
         $body = (string) ($draft['text'] ?? '');
 
-        $uid = $this->storage()->save_message($folder, $body, $headers, false, [], null, false);
+        $message = rtrim($headers, "\r\n") . "\r\n\r\n" . $body;
+        $uid = $this->storage()->save_message($folder, $message, '', false, [], null, false);
         if ($uid === false) {
             return null;
         }
 
-        return ['id' => $this->makeRef($folder, $uid)];
+        return ['id' => $this->makeRef($folder, (int) $uid)];
     }
 
     public function getDraft(string $draftId): ?array
@@ -40,24 +41,24 @@ final class NativeDraftBackend implements DraftBackend
             return null;
         }
 
-        $raw = $this->storage()->get_raw_body($ref['uid']);
-        if (!is_string($raw) || $raw === '') {
+        $storage = $this->storage();
+        if (method_exists($storage, 'set_folder')) {
+            $storage->set_folder($ref['folder']);
+        }
+        $raw = $this->readDraftRaw($storage, $ref['uid']);
+        if ($raw['headers'] === '') {
             return null;
         }
 
         $headers = [];
-        $body = '';
-        $parts = preg_split('/\r?\n\r?\n/', $raw, 2);
-        if (is_array($parts)) {
-            $headerBlock = $parts[0];
-            $body = $parts[1] ?? '';
-            foreach (explode("\n", str_replace("\r\n", "\n", $headerBlock)) as $line) {
-                $colon = strpos($line, ':');
-                if ($colon !== false) {
-                    $headers[strtolower(trim(substr($line, 0, $colon)))] = trim(substr($line, $colon + 1));
-                }
+        foreach (explode("\n", str_replace("\r\n", "\n", $raw['headers'])) as $line) {
+            $colon = strpos($line, ':');
+            if ($colon !== false) {
+                $headers[strtolower(trim(substr($line, 0, $colon)))] = trim(substr($line, $colon + 1));
             }
         }
+        $body = $raw['body'];
+
 
         return [
             'id' => $draftId,
@@ -94,9 +95,13 @@ final class NativeDraftBackend implements DraftBackend
         $to = $draft === null ? '' : trim((string) ($draft['to'] ?? ''));
         $rcmail = \rcmail::get_instance();
         $identity = $rcmail->user->get_identity() ?? null;
-        $from = is_object($identity) && isset($identity->email) && is_string($identity->email)
-            ? $identity->email
-            : '';
+        if (is_array($identity)) {
+            $from = isset($identity['email']) && is_string($identity['email']) ? $identity['email'] : '';
+        } elseif (is_object($identity) && isset($identity->email) && is_string($identity->email)) {
+            $from = $identity->email;
+        } else {
+            $from = '';
+        }
 
         if ($draft === null || $from === '' || $to === '' || filter_var($to, FILTER_VALIDATE_EMAIL) === false) {
             return false;
@@ -166,6 +171,44 @@ final class NativeDraftBackend implements DraftBackend
         $folder = base64_decode(strtr($parts[0], '-_', '+/'), true);
 
         return is_string($folder) && $folder !== '' ? ['folder' => $folder, 'uid' => (int) $parts[2]] : null;
+    }
+
+
+    /**
+     * @return array{headers: string, body: string}
+     */
+    private function readDraftRaw(\rcube_imap $storage, int|string $uid): array
+    {
+        $rawHeaders = null;
+        $rawBody = $storage->get_raw_body($uid);
+        if (method_exists($storage, 'get_raw_headers')) {
+            $rawHeaders = $storage->get_raw_headers($uid);
+        }
+        if (!is_string($rawHeaders) || $rawHeaders === '') {
+            [$rawHeaders, $rawBody] = $this->fallbackRawHeaders($rawBody);
+        }
+        if (!is_string($rawBody)) {
+            $rawBody = '';
+        }
+
+        return ['headers' => $rawHeaders, 'body' => $rawBody];
+    }
+
+
+    /**
+     * @return array{0: string, 1: string}
+     */
+    private function fallbackRawHeaders(mixed $rawBody): array
+    {
+        if ($rawBody === '' || !is_string($rawBody)) {
+            return ['', ''];
+        }
+        $parts = preg_split('/\r?\n\r?\n/', $rawBody, 2);
+        $parts = is_array($parts) ? $parts : [];
+        $headers = $parts !== [] ? $parts[0] : '';
+        $body = count($parts) > 1 ? $parts[1] : $rawBody;
+
+        return [$headers, $body];
     }
 
     private function storage(): \rcube_imap

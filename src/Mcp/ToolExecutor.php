@@ -101,11 +101,17 @@ final class ToolExecutor
                 isset($args['text']) && is_string($args['text']) ? $args['text'] : '',
                 $scopes
             )),
-            'send_draft' => ['sent' => $this->drafts->sendDraft(
-                (string) $args['draft_id'],
-                $scopes,
-                fn (int $limit): bool => $this->sendAllowed($ctx->userId, $limit, $scopes)
-            )],
+            'send_draft' => (function () use ($ctx, $scopes, $args): array {
+                $sent = $this->drafts->sendDraft(
+                    (string) $args['draft_id'],
+                    $scopes,
+                    fn (int $limit): bool => $this->sendAllowed($ctx->userId, $limit, $scopes)
+                );
+                if ($sent) {
+                    $this->activity->record($ctx->userId, 'mail.send', 'ok');
+                }
+                return ['sent' => $sent];
+            })(),
 
             'set_message_flags' => ['results' => $this->mutations->setFlags(
                 $this->stringList($args['message_ids'] ?? []),

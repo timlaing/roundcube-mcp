@@ -31,7 +31,7 @@ MEDICAL_SENTINEL = (
     "folder isolation. Not real health information."
 )
 
-FOLDERS = ["INBOX", "Work", "Private", "Private/Nested"]
+FOLDERS = ["INBOX", "Work", "Private", "Private/Nested", "Drafts", "Trash"]
 
 
 def message(subject: str, sender: str, recipient: str, body: str, **headers: str) -> bytes:

@@ -21,20 +21,10 @@ final class NativeMutationBackend implements MutationBackend
                 continue;
             }
 
-            $flags = [];
-            foreach ($add as $flag) {
-                if ($flag === 'Unseen') {
-                    $flags[] = '-Seen';
-                } else {
-                    $flags[] = '+' . $flag;
-                }
-            }
-            foreach ($remove as $flag) {
-                $flags[] = '-' . $flag;
-            }
-
-            $results[$messageId] = $flags !== []
-                && $storage->set_flags((string) $ref['uid'], implode(' ', $flags), $ref['folder']);
+            $flags = $this->buildFlags($add, $remove);
+            $ok = $flags !== [];
+            $ok = $this->applyFlags($storage, (string) $ref['uid'], $ref['folder'], $flags) && $ok;
+            $results[$messageId] = $ok;
         }
 
         return $results;
@@ -99,6 +89,56 @@ final class NativeMutationBackend implements MutationBackend
         $folder = base64_decode(strtr($parts[0], '-_', '+/'), true);
 
         return is_string($folder) && $folder !== '' ? ['folder' => $folder, 'uid' => (int) $parts[2]] : null;
+    }
+
+    /**
+     * @param array<int, mixed> $add
+     * @param array<int, mixed> $remove
+     * @return list<string>
+     */
+    private function buildFlags(array $add, array $remove): array
+    {
+        $flags = [];
+        foreach ($add as $flag) {
+            $flags[] = $flag === 'Unseen' ? '-Seen' : '+' . $flag;
+        }
+        foreach ($remove as $flag) {
+            $flags[] = '-' . $flag;
+        }
+
+        return $flags;
+    }
+
+    /**
+     * @param list<string> $flags
+     */
+    private function applyFlags(\rcube_imap $storage, string $uid, string $folder, array $flags): bool
+    {
+        $ok = true;
+        foreach ($flags as $flag) {
+            $flag = trim($flag);
+            if ($flag === '') {
+                continue;
+            }
+            $roundcubeFlag = $this->roundcubeFlag($flag);
+            if (!$storage->set_flag($uid, $roundcubeFlag, $folder)) {
+                $ok = false;
+            }
+        }
+
+        return $ok;
+    }
+
+    private function roundcubeFlag(string $flag): string
+    {
+        if (str_starts_with($flag, '+')) {
+            return substr($flag, 1);
+        }
+        if (str_starts_with($flag, '-')) {
+            return 'UN' . substr($flag, 1);
+        }
+
+        return $flag;
     }
 
     private function storage(): \rcube_imap

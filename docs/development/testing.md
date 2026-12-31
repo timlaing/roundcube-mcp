@@ -61,6 +61,31 @@ Host ports can be overridden with the `VPS_*_PORT` variables (pass matching
 `VPS_BASE` and GreenMail ports to the fixture/flow scripts). This stack also
 uses synthetic-only fixtures and never touches real mail.
 
+## Authenticated HTTPS replica
+
+The VPS replica now serves genuine HTTPS on `VPS_HTTPS_PORT` (default 8443)
+using a synthetic CA generated inside the container. `dev/vps/flow-test.py`
+retrieves that CA and verifies the server certificate; discovery URLs are not
+rewritten and production TLS is not relaxed. HTTP remains available on
+`VPS_HTTP_PORT` for the existing disabled-endpoint checks.
+
+## P2 conformance assessment (issue #67)
+
+- MCPJam OAuth conformance: assessed for interactive release validation only.
+  Preregistered and opt-in CIMD clients are supported; Roundcube's explicit
+  consent screen is preserved. CLI headless mode assumes automatic consent and
+  client-credentials/DCR, which this plugin does not support, so it is not
+  used in mandatory CI.
+- Official MCP Conformance Suite 0.2.0: applicable scenarios are
+  `server-initialize`, `tools-list`, and HTTP header validation. Scenarios
+  requiring a bearer-token flag or synthetic SDK-specific tools are excluded
+  because the suite has no authenticated-mode support and would require
+  bypassing auth or rewriting Host headers. A loopback-only forwarding adapter
+  is not used. Coverage is therefore a documented subset, not full conformance.
+- pytest-mcptest is deferred: it overlaps the existing Python flow and
+  requires SDK 2.x authentication configuration that the locked SDK 0.10.0
+  does not provide.
+
 ## Authenticated HTTP MCP (enabled endpoint)
 
 `scripts/test-mcp.sh` boots the same synthetic `dev/vps/compose.yml` stack but
