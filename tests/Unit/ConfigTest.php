@@ -18,7 +18,7 @@ final class ConfigTest extends TestCase
         self::assertTrue($config->allowSend());
         self::assertFalse($config->allowAttachments());
         self::assertTrue($config->allowContacts());
-        self::assertFalse($config->allowCimd());
+        self::assertTrue($config->allowCimd());
         self::assertSame(300, $config->cimdCacheTtl());
         self::assertSame('', $config->publicBaseUrl());
         self::assertSame(10, $config->sendLimitPerHour());
@@ -64,7 +64,7 @@ final class ConfigTest extends TestCase
         self::assertFalse($config->enabled());
         self::assertFalse($config->readOnly());
         self::assertTrue($config->allowSend());
-        self::assertFalse($config->allowCimd());
+        self::assertTrue($config->allowCimd());
     }
 
     public function testOutOfRangeIntegersFallBackToDefaults(): void

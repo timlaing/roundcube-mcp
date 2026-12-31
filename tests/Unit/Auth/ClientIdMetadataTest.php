@@ -104,7 +104,7 @@ final class ClientIdMetadataTest extends TestCase
         $fetcher->add(self::CLIENT_ID, self::document());
         $cache = new FakeCimdCache();
 
-        $disabled = new ClientIdMetadata(Config::fromArray([]), $fetcher, $cache);
+        $disabled = new ClientIdMetadata(Config::fromArray(['roundcube_mcp_allow_cimd' => false]), $fetcher, $cache);
         self::assertNull($disabled->resolve(self::CLIENT_ID));
         self::assertSame([], $cache->entries);
 

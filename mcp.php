@@ -244,31 +244,73 @@ try {
             if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
                 $displayName = $client->getName() !== '' ? $client->getName() : $clientId;
                 $host = \RoundcubeMcp\Auth\CimdConsent::host($clientId);
-                $html = '<!doctype html><html lang="en"><meta charset="utf-8"><title>MCP consent</title>'
-                    . '<h1>Allow AI access</h1><p>' . $esc($displayName);
+                $scopeDescriptions = [
+                    'mail.read' => 'Read messages, threads and folder contents',
+                    'folders.read' => 'List and inspect mailbox folders',
+                    'mail.write' => 'Create, update and delete drafts',
+                    'mail.send' => 'Submit a draft for sending',
+                    'folders.write' => 'Create, rename and delete folders',
+                    'contacts.read' => 'Read contacts from the address book',
+                    'contacts.write' => 'Create, update and delete contacts',
+                ];
+                $css = 'body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;'
+                    . 'background:#f5f7fa;color:#222;margin:0;padding:0}'
+                    . '.card{max-width:640px;margin:2rem auto;background:#fff;border:1px solid #e1e4e8;'
+                    . 'border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.06);padding:2rem}'
+                    . 'h1{font-size:1.5rem;margin:0 0 1rem;color:#1a1a1a}'
+                    . '.client{background:#f0f6ff;border-left:4px solid #2563eb;padding:.75rem 1rem;'
+                    . 'border-radius:4px;margin-bottom:1.5rem}'
+                    . '.client strong{display:block;font-size:1.1rem;color:#1e3a8a}'
+                    . '.client .host{color:#555;font-size:.9rem;word-break:break-all}'
+                    . '.warning{background:#fef3c7;border-left:4px solid #d97706;padding:.75rem 1rem;'
+                    . 'border-radius:4px;margin-bottom:1.5rem;color:#78350f}'
+                    . '.scope-group{margin:1.5rem 0}'
+                    . '.scope-group h2{font-size:1rem;margin:0 0 .5rem;color:#444}'
+                    . '.scope{display:flex;align-items:flex-start;gap:.5rem;margin:.5rem 0}'
+                    . '.scope label{font-weight:600;min-width:110px}'
+                    . '.scope span{color:#666;font-size:.9rem}'
+                    . '.folders{margin:1.5rem 0}'
+                    . '.folders label{display:block;margin:.5rem 0}'
+                    . '.folders input[type=text]{width:100%;padding:.5rem;border:1px solid #ccc;'
+                    . 'border-radius:4px;font-family:inherit;box-sizing:border-box}'
+                    . 'button{background:#2563eb;color:#fff;border:none;padding:.75rem 1.5rem;'
+                    . 'border-radius:4px;font-size:1rem;cursor:pointer;margin-top:1rem}'
+                    . 'button:hover{background:#1d4ed8}'
+                    . 'code{background:#f0f0f0;padding:.1rem .3rem;border-radius:3px;font-size:.85rem}';
+                $html = '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+                    . '<meta name="viewport" content="width=device-width,initial-scale=1">'
+                    . '<title>MCP consent</title><style>' . $css . '</style></head><body>'
+                    . '<div class="card"><h1>Allow AI access</h1>'
+                    . '<div class="client"><strong>' . $esc($displayName) . '</strong>';
                 if ($host !== '') {
-                    $html .= ' (' . $esc($host) . ')';
+                    $html .= '<div class="host">' . $esc($host) . '</div>';
                 }
-                $html .= ' requests access to your Roundcube session and mailbox.</p>';
+                $html .= '</div>'
+                    . '<p>' . $esc($displayName) . ' requests access to your Roundcube session and mailbox.</p>';
                 if ($host !== '') {
                     $html .= '<p>Client ID: <code>' . $esc($clientId) . '</code></p>';
                     if (\RoundcubeMcp\Auth\CimdConsent::isFirstTimeHost($clientId, $repository->getGrants($userId))) {
-                        $html .= '<p><strong>Warning:</strong> This client host has not been approved before. '
-                            . 'Only approve if you trust ' . $esc($host) . '.</p>';
+                        $html .= '<div class="warning"><strong>Warning:</strong> This client host has not been approved before. '
+                            . 'Only approve if you trust ' . $esc($host) . '.</div>';
                     }
                 }
                 $html .= '<form method="post">'
-                    . '<input type="hidden" name="_token" value="' . $esc($csrf) . '">';
+                    . '<input type="hidden" name="_token" value="' . $esc($csrf) . '">'
+                    . '<div class="scope-group"><h2>Requested access</h2>';
                 foreach ($authRequest->getScopes() as $scope) {
                     $id = $scope->getIdentifier();
-                    $html .= '<label><input type="checkbox" name="scopes[]" value="' . $esc($id) . '"> '
-                        . $esc($id) . '</label><br>';
+                    $desc = $scopeDescriptions[$id] ?? $id;
+                    $html .= '<div class="scope"><label><input type="checkbox" name="scopes[]" value="'
+                        . $esc($id) . '"> ' . $esc($id) . '</label><span>' . $esc($desc) . '</span></div>';
                 }
-                $html .= '<label>Allowed folders (space-separated, blank = all): '
-                    . '<input type="text" name="allowed_folders" value=""></label><br>'
+                $html .= '</div>'
+                    . '<div class="folders">'
+                    . '<label>Allowed folders (space-separated, blank = all): '
+                    . '<input type="text" name="allowed_folders" value=""></label>'
                     . '<label>Hidden folders (space-separated): '
-                    . '<input type="text" name="hidden_folders" value=""></label><br>'
-                    . '<button type="submit">Approve</button></form></html>';
+                    . '<input type="text" name="hidden_folders" value=""></label>'
+                    . '</div>'
+                    . '<button type="submit">Approve</button></form></div></body></html>';
                 $respond(new Response(200, ['Content-Type' => 'text/html; charset=utf-8'], $html));
             }
 

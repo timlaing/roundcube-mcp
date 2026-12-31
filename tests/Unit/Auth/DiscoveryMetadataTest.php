@@ -15,6 +15,7 @@ final class DiscoveryMetadataTest extends TestCase
         $discovery = new DiscoveryMetadata(Config::fromArray([
             'roundcube_mcp_public_base_url' => 'https://mail.example.test/plugins/roundcube_mcp/',
             'roundcube_mcp_allowed_scopes' => ['mail.read', 'folders.read'],
+            'roundcube_mcp_allow_cimd' => false,
         ]));
 
         self::assertSame('https://mail.example.test/plugins/roundcube_mcp', $discovery->issuer());
@@ -193,13 +194,13 @@ final class DiscoveryMetadataTest extends TestCase
     public function testCimdDiscoveryFlagFollowsConfigGate(): void
     {
         $base = ['roundcube_mcp_public_base_url' => 'https://mail.example.test'];
+        self::assertTrue(
+            (new DiscoveryMetadata(Config::fromArray($base)))->authorizationServerMetadata()['client_id_metadata_document_supported']
+        );
         self::assertArrayNotHasKey(
             'client_id_metadata_document_supported',
-            (new DiscoveryMetadata(Config::fromArray($base)))->authorizationServerMetadata()
-        );
-        self::assertTrue(
-            (new DiscoveryMetadata(Config::fromArray($base + ['roundcube_mcp_allow_cimd' => true])))
-                ->authorizationServerMetadata()['client_id_metadata_document_supported']
+            (new DiscoveryMetadata(Config::fromArray($base + ['roundcube_mcp_allow_cimd' => false])))
+                ->authorizationServerMetadata()
         );
     }
 
