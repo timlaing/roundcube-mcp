@@ -89,7 +89,7 @@ final class ClientRepositoryTest extends TestCase
         \rcube_db::$state = new FakeDbState();
         $repo = new Repository(static fn (): \rcube_db => new \rcube_db());
         $fetcher = $this->fetcher();
-        $disabled = new ClientRepository($repo, $this->cimd(Config::fromArray([]), $fetcher));
+        $disabled = new ClientRepository($repo, $this->cimd(Config::fromArray(['roundcube_mcp_allow_cimd' => false]), $fetcher));
         $enabled = new ClientRepository($repo, $this->cimd(Config::fromArray(['roundcube_mcp_allow_cimd' => true]), $fetcher));
 
         self::assertNull($disabled->getClientEntity(self::CLIENT_ID));

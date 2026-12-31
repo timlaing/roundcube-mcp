@@ -47,7 +47,7 @@ final class RevocationTest extends TestCase
         chmod($this->dir . '/encryption.key', 0600);
 
         $this->repository = new Repository(static fn (): \rcube_db => new \rcube_db());
-        $this->config = Config::fromArray(['roundcube_mcp_oauth_key_dir' => $this->dir]);
+        $this->config = Config::fromArray(['roundcube_mcp_oauth_key_dir' => $this->dir, 'roundcube_mcp_allow_cimd' => false]);
         $this->authorization = new Authorization($this->repository, $this->config);
         $this->factory = new Psr17Factory();
     }

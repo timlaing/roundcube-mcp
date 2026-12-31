@@ -68,7 +68,7 @@ final class Config // NOSONAR - single flat settings accessor for a small plugin
      */
     public function allowCimd(): bool
     {
-        return $this->bool('allow_cimd', false);
+        return $this->bool('allow_cimd', true);
     }
 
     /**
