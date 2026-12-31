@@ -21,5 +21,7 @@ ignore:
   # HTTP front-controller bootstraps, covered by integration flow tests.
   - "mcp.php"
   - "roundcube_mcp.php"
-  # Resource-binding wrappers are exercised by the synthetic OAuth flow.
+  # Native adapters and resource-binding wrappers exercised by integration flow.
+  - "src/Mail/Native*.php"
+  - "src/Contacts/Native*.php"
   - "src/Auth/Resource*.php"

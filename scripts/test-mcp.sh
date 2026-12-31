@@ -18,11 +18,12 @@ export ROUNDCUBE_MCP_COMPOSE_PROJECT="$PROJECT_NAME"
 export ROUNDCUBE_MCP_COMPOSE_FILE="$COMPOSE_FILE"
 
 VPS_HTTP_PORT="${VPS_HTTP_PORT:-8181}"
+VPS_HTTPS_PORT="${VPS_HTTPS_PORT:-8443}"
 VPS_IMAP_PORT="${VPS_IMAP_PORT:-3144}"
 VPS_SMTP_PORT="${VPS_SMTP_PORT:-3026}"
 VPS_MAILPIT_SMTP_PORT="${VPS_MAILPIT_SMTP_PORT:-1026}"
 VPS_MAILPIT_HTTP_PORT="${VPS_MAILPIT_HTTP_PORT:-8026}"
-export VPS_HTTP_PORT VPS_IMAP_PORT VPS_SMTP_PORT VPS_MAILPIT_SMTP_PORT VPS_MAILPIT_HTTP_PORT
+export VPS_HTTP_PORT VPS_HTTPS_PORT VPS_IMAP_PORT VPS_SMTP_PORT VPS_MAILPIT_SMTP_PORT VPS_MAILPIT_HTTP_PORT
 export VPS_BASE="http://127.0.0.1:${VPS_HTTP_PORT}"
 export GREENMAIL_IMAP_PORT="$VPS_IMAP_PORT"
 export GREENMAIL_SMTP_PORT="$VPS_SMTP_PORT"
@@ -72,6 +73,19 @@ wait_for_http() {
   echo "$name is ready at $url"
 }
 
+wait_for_https() {
+  local name="$1" url="$2" timeout="${3:-180}" start
+  start=$(date +%s)
+  until curl -kfsS -o /dev/null "$url" 2>/dev/null; do
+    if (( $(date +%s) - start >= timeout )); then
+      echo "Timed out waiting for $name ($url)" >&2
+      exit 1
+    fi
+    sleep 2
+  done
+  echo "$name is ready at $url"
+}
+
 echo "== starting authenticated synthetic stack ($PROJECT_NAME) =="
 "${COMPOSE[@]}" down -v --remove-orphans >/dev/null 2>&1 || true
 "${COMPOSE[@]}" up -d --build --remove-orphans
@@ -81,6 +95,7 @@ wait_for_imap_greeting 127.0.0.1 "$VPS_IMAP_PORT"
 wait_for "SMTP sink (Mailpit)" 127.0.0.1 "$VPS_MAILPIT_SMTP_PORT"
 wait_for_http "Mailpit API" "http://127.0.0.1:${VPS_MAILPIT_HTTP_PORT}/api/v1/messages"
 wait_for_http "Roundcube HTTP" "${VPS_BASE}/"
+wait_for_https "Roundcube HTTPS" "https://127.0.0.1:${VPS_HTTPS_PORT}/" 180
 wait_for_http "OAuth protected resource metadata" \
   "${VPS_BASE}/.well-known/oauth-protected-resource/plugins/roundcube_mcp/mcp.php?route=mcp"
 

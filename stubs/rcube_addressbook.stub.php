@@ -22,7 +22,7 @@ class rcube_addressbook // NOSONAR - upstream API
     {
     }
 
-    public function get_record(string $id): ?array // NOSONAR - upstream API
+    public function get_record(string $id, bool $assoc = false): ?array // NOSONAR - upstream API
     {
     }
 
