@@ -184,6 +184,7 @@ final class ToolExecutorTest extends TestCase
             ['list_folders', []],
             ['get_folder_status', ['folder_id' => 'INBOX']],
             ['list_messages', ['folder_id' => 'INBOX']],
+            ['list_messages', ['folder_id' => 'INBOX', 'limit' => 5, 'offset' => 1]],
             ['search_messages', ['folders' => ['INBOX']]],
             ['get_message', ['message_id' => $mid]],
             ['get_thread', ['message_id' => $mid]],
@@ -209,7 +210,7 @@ final class ToolExecutorTest extends TestCase
             ['delete_contact', ['contact_id' => '9']],
         ];
 
-        self::assertCount(26, $calls);
+        self::assertCount(27, $calls);
         foreach ($calls as [$name, $args]) {
             $result = $executor->execute($name, $args, $ctx);
             self::assertIsArray($result, $name);

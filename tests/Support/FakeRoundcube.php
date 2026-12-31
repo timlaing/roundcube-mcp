@@ -530,6 +530,8 @@ namespace {
         public rcube_imap $storage;
         public ?rcube_addressbook $book = null;
         public bool $loginOk = true;
+        /** @var array{user: string, password: string, host: string}|null */
+        public ?array $lastLogin = null;
 
         public function __construct()
         {
@@ -566,7 +568,16 @@ namespace {
 
         public function login(string $user, string $password, string $host = ''): bool
         {
+            $this->lastLogin = ['user' => $user, 'password' => $password, 'host' => $host];
+
             return $this->loginOk;
+        }
+
+        public function decrypt(string $data): string|false
+        {
+            $plain = base64_decode($data, true);
+
+            return $plain === false ? false : $plain;
         }
     }
 }

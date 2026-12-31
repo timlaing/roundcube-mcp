@@ -23,7 +23,7 @@ final class ClientIdMetadataTest extends TestCase
         return [
             'client_id' => self::CLIENT_ID,
             'client_name' => 'Synthetic MCP Client',
-            'redirect_uris' => ['http://127.0.0.1/callback', 'https://client.example.test/cb'],
+            'redirect_uris' => ['http://127.0.0.1/callback', 'http://localhost/callback', 'https://client.example.test/cb'],
             'grant_types' => ['authorization_code', 'refresh_token'],
             'response_types' => ['code'],
             'token_endpoint_auth_method' => 'none',
@@ -44,7 +44,7 @@ final class ClientIdMetadataTest extends TestCase
         self::assertSame(self::CLIENT_ID, $client->getIdentifier());
         self::assertSame('Synthetic MCP Client', $client->getName());
         self::assertSame(
-            ['http://127.0.0.1/callback', 'https://client.example.test/cb'],
+            ['http://127.0.0.1/callback', 'http://localhost/callback', 'https://client.example.test/cb'],
             $client->getRedirectUri()
         );
         self::assertFalse($client->isConfidential());

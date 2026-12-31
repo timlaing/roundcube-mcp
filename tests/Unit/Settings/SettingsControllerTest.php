@@ -42,13 +42,9 @@ final class SettingsControllerTest extends TestCase
         self::assertStringContainsString('&lt;b&gt;codex&lt;/b&gt;', $html);
         self::assertStringNotContainsString('<b>codex</b>', $html);
 
-        self::assertTrue($controller->handle([
-            '_token' => 'synthetic-csrf',
-            'rcmcp_action' => 'enroll',
-            'backend_user' => 'alice@example.test',
-            'backend_secret' => 'backend-pw',
-        ], '1', 'synthetic-csrf'));
-        self::assertTrue($credentials->hasCredential('1'));
+        self::assertStringNotContainsString('Enroll backend credential', $html);
+        $credentials->storeForClient('1', '<b>codex</b>', 'alice@example.test', 'backend-pw', 'tls://imap.example.test:993');
+        self::assertNotNull($credentials->retrieveForClient('1', '<b>codex</b>'));
 
         self::assertTrue($controller->handle([
             '_token' => 'synthetic-csrf',
@@ -56,9 +52,9 @@ final class SettingsControllerTest extends TestCase
             'client_id' => '<b>codex</b>',
         ], '1', 'synthetic-csrf'));
         self::assertSame([], $repo->getGrants('1'));
+        self::assertNull($credentials->retrieveForClient('1', '<b>codex</b>'));
 
         self::assertTrue($controller->handle(['_token' => 'synthetic-csrf', 'rcmcp_action' => 'revoke_all'], '1', 'synthetic-csrf'));
-        self::assertFalse($credentials->hasCredential('1'));
         self::assertNotEmpty($activity->recent('1'));
         @unlink($keyFile);
     }
@@ -75,6 +71,8 @@ final class SettingsControllerTest extends TestCase
         $controller = new SettingsController($repo, $credentials, new Activity($repo), $config);
 
         $credentials->store('1', 'alice@example.test', 'backend-pw');
+        $credentials->storeForClient('1', 'codex', 'alice@example.test', 'backend-pw', 'tls://imap.example.test:993');
+        $credentials->storeForClient('1', 'opencode', 'alice@example.test', 'backend-pw', 'tls://imap.example.test:993');
         $client = new \RoundcubeMcp\Auth\Entities\Client();
         $client->setIdentifier('codex');
         $this->seedTokensAndCode($repo, $client, '1');
@@ -82,6 +80,8 @@ final class SettingsControllerTest extends TestCase
 
         self::assertTrue($controller->handle(['_token' => 'synthetic-csrf', 'rcmcp_action' => 'revoke_all'], '1', 'synthetic-csrf'));
         self::assertFalse($credentials->hasCredential('1'));
+        self::assertNull($credentials->retrieveForClient('1', 'codex'));
+        self::assertNull($credentials->retrieveForClient('1', 'opencode'));
         self::assertTrue($repo->isAccessTokenRevoked('at-1'));
         self::assertTrue($repo->isRefreshTokenRevoked('rt-1'));
         self::assertTrue($repo->isAuthCodeRevoked('code-1'));
@@ -100,7 +100,8 @@ final class SettingsControllerTest extends TestCase
         $credentials = new Credentials($repo, $config);
         $controller = new SettingsController($repo, $credentials, new Activity($repo), $config);
 
-        $credentials->store('1', 'alice@example.test', 'backend-pw');
+        $credentials->storeForClient('1', 'codex', 'alice@example.test', 'backend-pw', 'tls://imap.example.test:993');
+        $credentials->storeForClient('1', 'opencode', 'alice@example.test', 'backend-pw', 'tls://imap.example.test:993');
         $first = new \RoundcubeMcp\Auth\Entities\Client();
         $first->setIdentifier('codex');
         $second = new \RoundcubeMcp\Auth\Entities\Client();
@@ -121,7 +122,8 @@ final class SettingsControllerTest extends TestCase
         self::assertFalse($repo->isAccessTokenRevoked('at-2'));
         self::assertFalse($repo->isRefreshTokenRevoked('rt-2'));
         self::assertFalse($repo->isAuthCodeRevoked('code-2'));
-        self::assertTrue($credentials->hasCredential('1'));
+        self::assertNull($credentials->retrieveForClient('1', 'codex'));
+        self::assertNotNull($credentials->retrieveForClient('1', 'opencode'));
         self::assertSame(['opencode'], array_column($repo->getGrants('1'), 'client_id'));
         @unlink($keyFile);
     }

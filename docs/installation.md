@@ -73,12 +73,12 @@ that includes the fix.
 
    Redirect URIs must be HTTPS or an OAuth loopback URL.
 
-8. In Roundcube Settings ▸ AI (MCP) access, enroll the explicitly authorized
-   backend IMAP credential and review/revoke connected apps. The plugin never
-   uses browser cookies or scrapes a webmail password; MCP requests authenticate
-   with the enrolled backend credential.
-9. Connect the MCP client to `<public_base_url>/mcp.php?route=mcp` and complete
-   the OAuth browser login and consent flow.
+8. Connect the MCP client to `<public_base_url>/mcp.php?route=mcp` and complete
+   the OAuth browser login and consent flow. Approving consent derives the
+   backend credentials from the authenticated Roundcube session for that
+   `(user_id, client_id)` pair; no secondary enrollment is needed.
+9. In Roundcube Settings ▸ AI (MCP) access, review and revoke connected apps.
+   Revoking an app deletes its stored backend credential.
 
 See [Configuration](configuration.md) for all settings, key permissions and
 reverse-proxy notes.

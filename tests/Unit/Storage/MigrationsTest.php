@@ -43,7 +43,8 @@ final class MigrationsTest extends TestCase
 
             self::assertSame(Migrations::SCHEMA_VERSION, $migrations->schemaVersion());
             $updates = \rcube_db::$state->scripts;
-            self::assertCount(2, $updates, $provider);
+            self::assertCount(3, $updates, $provider);
+            self::assertStringContainsString('roundcube_mcp_client_backends', $updates[2], $provider);
             $update = $updates[1];
             $expectedTables = $provider === 'sqlite'
                 ? ['roundcube_mcp_grants', 'roundcube_mcp_activity']
@@ -80,7 +81,7 @@ final class MigrationsTest extends TestCase
         $migrations->ensureSchema();
 
         self::assertSame(Migrations::SCHEMA_VERSION, $migrations->schemaVersion());
-        self::assertCount(2, \rcube_db::$state->scripts);
+        self::assertCount(3, \rcube_db::$state->scripts);
         self::assertStringContainsString('roundcube_mcp_grants', \rcube_db::$state->scripts[1]);
     }
 
@@ -107,7 +108,9 @@ final class MigrationsTest extends TestCase
         mkdir($dir . '/updates/sqlite', 0700, true);
         copy(dirname(__DIR__, 3) . '/SQL/sqlite.initial.sql', $dir . '/sqlite.initial.sql');
         $update = $dir . '/updates/sqlite/0004-cimd-client-id.sql';
+        $later = $dir . '/updates/sqlite/0005-client-session-backends.sql';
         copy(dirname(__DIR__, 3) . '/SQL/updates/sqlite/0004-cimd-client-id.sql', $update);
+        copy(dirname(__DIR__, 3) . '/SQL/updates/sqlite/0005-client-session-backends.sql', $later);
         chmod($update, 0000);
         \rcube_db::$state->rows['roundcube_mcp_schema'] = [['version' => '3']];
 
@@ -117,6 +120,7 @@ final class MigrationsTest extends TestCase
         } finally {
             chmod($update, 0600);
             @unlink($update);
+            @unlink($later);
             @unlink($dir . '/sqlite.initial.sql');
             @rmdir($dir . '/updates/sqlite');
             @rmdir($dir . '/updates');

@@ -31,6 +31,9 @@ final class Repository // NOSONAR - single persistence boundary for a small plug
 {
     private const INSERT = 'INSERT INTO ';
     private const UPDATE = 'UPDATE ';
+    private const DELETE = 'DELETE FROM ';
+    private const WHERE_USER = ' WHERE user_id = ?';
+    private const WHERE_USER_CLIENT = ' WHERE user_id = ? AND client_id = ?';
     private const TIMESTAMP_FORMAT = 'Y-m-d H:i:s';
     private const WHERE_TOKEN = ' WHERE token_id = ?';
     private const SELECT_REVOKED = 'SELECT revoked FROM ';
@@ -555,7 +558,7 @@ final class Repository // NOSONAR - single persistence boundary for a small plug
     ): void {
         $db = $this->db();
         $existing = $db->query(
-            'SELECT id FROM ' . $db->table_name('roundcube_mcp_grants') . ' WHERE user_id = ? AND client_id = ?',
+            'SELECT id FROM ' . $db->table_name('roundcube_mcp_grants') . self::WHERE_USER_CLIENT,
             $userId,
             $clientId
         );
@@ -566,7 +569,7 @@ final class Repository // NOSONAR - single persistence boundary for a small plug
                 self::UPDATE
                 . $db->table_name('roundcube_mcp_grants') .
                 ' SET scopes = ?, allowed_folders = ?, hidden_folders = ?, '
-                . 'enabled = 1 WHERE user_id = ? AND client_id = ?',
+                . 'enabled = 1' . self::WHERE_USER_CLIENT,
                 implode(' ', $scopes),
                 $allowedFolders,
                 $hiddenFolders,
@@ -603,7 +606,7 @@ final class Repository // NOSONAR - single persistence boundary for a small plug
         $db = $this->db();
         $result = $db->query(
             'SELECT client_id, scopes, allowed_folders, hidden_folders, enabled, created_at, last_used_at FROM '
-            . $db->table_name('roundcube_mcp_grants') . ' WHERE user_id = ?',
+            . $db->table_name('roundcube_mcp_grants') . self::WHERE_USER,
             $userId
         );
 
@@ -684,7 +687,11 @@ final class Repository // NOSONAR - single persistence boundary for a small plug
                 $userId
             );
             $db->query(
-                'DELETE FROM ' . $db->table_name('roundcube_mcp_grants') . ' WHERE user_id = ?',
+                self::DELETE . $db->table_name('roundcube_mcp_grants') . self::WHERE_USER,
+                $userId
+            );
+            $db->query(
+                self::DELETE . $db->table_name('roundcube_mcp_client_backends') . self::WHERE_USER,
                 $userId
             );
         } else {
@@ -707,8 +714,12 @@ final class Repository // NOSONAR - single persistence boundary for a small plug
                 $clientId
             );
             $db->query(
-                'DELETE FROM ' . $db->table_name('roundcube_mcp_grants')
-                . ' WHERE user_id = ? AND client_id = ?',
+                self::DELETE . $db->table_name('roundcube_mcp_grants') . self::WHERE_USER_CLIENT,
+                $userId,
+                $clientId
+            );
+            $db->query(
+                self::DELETE . $db->table_name('roundcube_mcp_client_backends') . self::WHERE_USER_CLIENT,
                 $userId,
                 $clientId
             );

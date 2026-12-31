@@ -25,20 +25,34 @@ final class BackendSession
     /**
      * Authenticate the native Roundcube storage/SMTP context for a user.
      *
+     * When a client ID is supplied, the per-(user, client) backend credential
+     * derived from OAuth consent is used (including its original backend host);
+     * otherwise the legacy per-user enrolled credential is used.
+     *
      * @throws ReauthorizationException with a sanitized reauthorization message.
      */
-    public function authenticate(\rcmail $rcmail, string $userId): void
+    public function authenticate(\rcmail $rcmail, string $userId, ?string $clientId = null): void
     {
         if ($userId === '') {
             throw new ReauthorizationException(self::REAUTH_MESSAGE);
         }
 
-        $record = $this->credentials->retrieve($userId);
-        if ($record === null || $record['backend_user'] === '' || $record['secret'] === '') {
+        if ($clientId !== null && $clientId !== '') {
+            $record = $this->credentials->retrieveForClient($userId, $clientId);
+            $host = is_array($record) ? $record['host'] : '';
+        } else {
+            $record = $this->credentials->retrieve($userId);
+            $host = '';
+        }
+
+        if (
+            !is_array($record) || $record['backend_user'] === '' || $record['secret'] === ''
+            || ($clientId !== null && $clientId !== '' && $host === '')
+        ) {
             throw new ReauthorizationException(self::REAUTH_MESSAGE);
         }
 
-        if ($rcmail->login($record['backend_user'], $record['secret'], '') !== true) {
+        if ($rcmail->login($record['backend_user'], $record['secret'], $host) !== true) {
             throw new ReauthorizationException(self::REAUTH_MESSAGE);
         }
     }

@@ -57,7 +57,7 @@ final class ToolExecutor
                     $allowed,
                     $hidden,
                     isset($args['limit']) ? (int) $args['limit'] : 25,
-                    0,
+                    isset($args['offset']) ? (int) $args['offset'] : 0,
                     isset($args['unread']) ? (bool) $args['unread'] : null
                 ),
             ],
@@ -67,7 +67,8 @@ final class ToolExecutor
                     $args,
                     $allowed,
                     $hidden,
-                    isset($args['limit']) ? (int) $args['limit'] : 25
+                    isset($args['limit']) ? (int) $args['limit'] : 25,
+                    isset($args['offset']) ? (int) $args['offset'] : 0
                 ),
             ],
             'get_message' => $this->message((string) $args['message_id'], $allowed, $hidden),

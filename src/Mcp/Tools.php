@@ -59,6 +59,7 @@ final class Tools
                     'properties' => [
                         'folder_id' => ['type' => 'string', 'maxLength' => 255],
                         'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100],
+                        'offset' => ['type' => 'integer', 'minimum' => 0, 'maximum' => 500000],
                         'unread' => ['type' => 'boolean'],
                     ],
                     'additionalProperties' => false,
@@ -77,6 +78,7 @@ final class Tools
                         'from' => ['type' => 'string', 'maxLength' => 255],
                         'to' => ['type' => 'string', 'maxLength' => 255],
                         'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100],
+                        'offset' => ['type' => 'integer', 'minimum' => 0, 'maximum' => 500000],
                     ],
                     'additionalProperties' => false,
                 ],

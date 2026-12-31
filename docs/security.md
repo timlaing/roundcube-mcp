@@ -9,9 +9,12 @@
   session alone never authorizes MCP.
 - **Explicit scopes and folders.** Unknown scopes deny. Hidden folders always
   win over allowed ones. New folders are not automatically allowed.
-- **Backend credentials are not webmail passwords.** They are explicitly
-  enrolled, bound to the immutable Roundcube user ID, encrypted with Sodium
-  AEAD using a key outside the database and web root, and revocable.
+- **Backend access comes from OAuth consent.** When you approve a client in the
+  browser, Roundcube's authenticated session credentials (backend user, host,
+  port, TLS and decrypted password) are stored encrypted per `(user_id, client_id)`
+  using Sodium AEAD with a key outside the database and web root. MCP requests
+  never use the browser session cookie directly, and revoking the app deletes
+  that stored backend credential.
 - **No secret leakage.** No cleartext credential, token, message body,
   subject or address in logs or activity records.
 - **Bounded inputs.** Request size, batch, body, attachment and timeout limits
@@ -44,7 +47,7 @@ tokens all receive an indistinguishable HTTP 200 response.
 Revoking an access token also revokes its paired refresh token, and revoking a
 refresh token also revokes the access token issued alongside it. "Revoke all
 apps" in Roundcube settings invalidates all access tokens, refresh tokens,
-pending authorization codes, grants and the enrolled backend credential.
+pending authorization codes, grants and all stored per-client backend credentials.
 
 ## Reporting
 
