@@ -264,8 +264,8 @@ try {
                     $html .= '<label><input type="checkbox" name="scopes[]" value="' . $esc($id) . '"> '
                         . $esc($id) . '</label><br>';
                 }
-                $html .= '<label>Allowed folders (space-separated): '
-                    . '<input type="text" name="allowed_folders" value="INBOX"></label><br>'
+                $html .= '<label>Allowed folders (space-separated, blank = all): '
+                    . '<input type="text" name="allowed_folders" value=""></label><br>'
                     . '<label>Hidden folders (space-separated): '
                     . '<input type="text" name="hidden_folders" value=""></label><br>'
                     . '<button type="submit">Approve</button></form></html>';

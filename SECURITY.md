@@ -25,7 +25,7 @@ public disclosure, coordinated with the maintainer.
 
 - Plugin disabled on install; read-only when enabled; writes and sending
   separately enabled.
-- Per-app OAuth grants with explicit scopes and folder selection.
+- Per-app OAuth grants with explicit scopes and folder exclusions (blank allowlist permits all folders).
 - Credentials encrypted with a key stored outside the database and web root.
 - No storage of message bodies beyond what is needed to serve a request.
 

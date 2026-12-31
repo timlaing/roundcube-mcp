@@ -22,6 +22,9 @@ final class GrantPolicyTest extends TestCase
         self::assertFalse($policy->folderAllowed('Private', ['INBOX', 'Private'], ['Private']));
         self::assertFalse($policy->folderAllowed('NewFolder', ['INBOX'], []));
         self::assertTrue($policy->folderAllowed('INBOX', ['INBOX', 'Private'], ['Private']));
+        self::assertTrue($policy->folderAllowed('NewFolder', [], []));
+        self::assertTrue($policy->folderAllowed('INBOX', [], ['Private']));
+        self::assertFalse($policy->folderAllowed('Private', [], ['Private']));
     }
 
     public function testEffectiveScopesIntersection(): void
