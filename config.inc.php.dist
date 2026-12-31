@@ -22,10 +22,12 @@ $config['roundcube_mcp_enabled'] = false;
 $config['roundcube_mcp_public_base_url'] = '';
 
 // Deny all write/send operations even if old grants permit them.
-$config['roundcube_mcp_read_only'] = true;
+// Default changed to false: write and send are available by default.
+$config['roundcube_mcp_read_only'] = false;
 
 // Independent sending control. Sending also needs per-app mail.send consent.
-$config['roundcube_mcp_allow_send'] = false;
+// Default changed to true: sending is available by default.
+$config['roundcube_mcp_allow_send'] = true;
 
 // Optional attachment extraction/download enablement.
 $config['roundcube_mcp_allow_attachments'] = false;

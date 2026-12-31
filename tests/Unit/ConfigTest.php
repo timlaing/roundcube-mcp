@@ -14,8 +14,8 @@ final class ConfigTest extends TestCase
         $config = Config::fromArray([]);
 
         self::assertFalse($config->enabled());
-        self::assertTrue($config->readOnly());
-        self::assertFalse($config->allowSend());
+        self::assertFalse($config->readOnly());
+        self::assertTrue($config->allowSend());
         self::assertFalse($config->allowAttachments());
         self::assertTrue($config->allowContacts());
         self::assertTrue($config->allowCimd());
@@ -62,8 +62,8 @@ final class ConfigTest extends TestCase
         ]);
 
         self::assertFalse($config->enabled());
-        self::assertTrue($config->readOnly());
-        self::assertFalse($config->allowSend());
+        self::assertFalse($config->readOnly());
+        self::assertTrue($config->allowSend());
         self::assertTrue($config->allowCimd());
     }
 

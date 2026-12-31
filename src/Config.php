@@ -45,12 +45,12 @@ final class Config // NOSONAR - single flat settings accessor for a small plugin
 
     public function readOnly(): bool
     {
-        return $this->bool('read_only', true);
+        return $this->bool('read_only', false);
     }
 
     public function allowSend(): bool
     {
-        return $this->bool('allow_send', false);
+        return $this->bool('allow_send', true);
     }
 
     public function allowAttachments(): bool

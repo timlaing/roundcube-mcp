@@ -31,8 +31,9 @@ daemon, database or AI service is required.
   no browser cookie scraping. IMAP reads use PEEK and do not alter Seen flags.
 - **Folder isolation**: hidden folders are filtered before every backend call;
   allowed folders are explicitly selected per app.
-- **Safe defaults**: disabled on install, read-only when enabled, sending
-  separately opt-in with a per-user hourly cap.
+- **Safe defaults**: disabled on install; writes and sending available by
+  default at the admin layer but require explicit per-app consent; per-user
+  hourly send cap.
 - **Native Roundcube settings** for connected apps, revocation and
   metadata-only activity.
 

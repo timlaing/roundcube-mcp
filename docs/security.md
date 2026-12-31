@@ -2,8 +2,10 @@
 
 ## Design principles
 
-- **Disabled on install, read-only when enabled.** Writes and sending are
-  separately enabled per admin and per app.
+- **Disabled on install.** Write and send access are enabled by default at the
+  admin layer but require explicit per-app consent (mail.write / mail.send
+  scopes). Administrators may restore read-only or no-send mode via
+  `roundcube_mcp_read_only` and `roundcube_mcp_allow_send`.
 - **Grant-bound identity.** Every MCP action derives the user and mailbox from
   the validated OAuth grant, never from caller-supplied identity. A browser
   session alone never authorizes MCP.
