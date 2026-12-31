@@ -183,10 +183,11 @@ final class ClientIdMetadata
         $scheme = strtolower($parsed->getScheme() ?? '');
         $host = strtolower($parsed->getHost() ?? '');
 
-        // RFC 8252 §7.3 loopback redirect with any port.
+        // RFC 8252 §7.3 loopback redirect with any port, plus localhost used by
+        // common CIMD clients (e.g. OpenCode's metadata document).
         return $clean
             && (($scheme === 'https' && $host !== '')
-                || ($scheme === 'http' && in_array($host, ['127.0.0.1', '[::1]'], true)));
+                || ($scheme === 'http' && in_array($host, ['127.0.0.1', '[::1]', 'localhost'], true)));
     }
 
     /**
