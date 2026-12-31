@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace RoundcubeMcp\Mcp;
 
+use Mcp\Server\Transport\Http\Middleware\CorsMiddleware;
+use Mcp\Server\Transport\Http\Middleware\DnsRebindingProtectionMiddleware;
 use Mcp\Server\Transport\StreamableHttpTransport;
 use Nyholm\Psr7\Factory\Psr17Factory;
 use Psr\Http\Message\ResponseInterface;
@@ -58,12 +60,43 @@ final class Server
         $server = $builder->build();
 
         $psr17 = new Psr17Factory();
+
+        // Configure the SDK's edge middleware with the plugin's configured
+        // public host/origin instead of relying on its localhost-only default.
+        // Strict validation is retained: no wildcard ('*') exemptions are used.
+        $allowedHosts = [];
+        $allowedOrigins = [];
+        $base = $this->config->publicBaseUrl();
+        if ($base !== '') {
+            $parts = parse_url($base);
+            $host = strtolower((string) ($parts['host'] ?? ''));
+            if ($host !== '') {
+                if (str_contains($host, ':') && !str_starts_with($host, '[')) {
+                    $host = '[' . $host . ']';
+                }
+                $allowedHosts[] = $host;
+                $scheme = strtolower((string) ($parts['scheme'] ?? 'https'));
+                $port = isset($parts['port']) ? ':' . $parts['port'] : '';
+                $allowedOrigins[] = $scheme . '://' . $host . $port;
+            }
+        }
+
+        if ($allowedHosts === []) {
+            // No configured public host: retain the SDK's localhost defaults.
+            $middleware = null;
+        } else {
+            $middleware = [
+                new CorsMiddleware(),
+                new DnsRebindingProtectionMiddleware($allowedHosts, $allowedOrigins),
+            ];
+        }
+
         $transport = new StreamableHttpTransport(
             $request,
             $psr17,
             $psr17,
             null,
-            null,
+            $middleware,
             $this->config->maxRequestBytes(),
         );
 
