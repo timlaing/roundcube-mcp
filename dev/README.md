@@ -45,3 +45,9 @@ messages, a thread, a small text attachment and a fictional
 the authenticated HTTP MCP endpoint via `dev/vps/flow-test.py`. It uses
 `VPS_*_PORT` overrides (defaults `VPS_HTTP_PORT=8181`) and tears the project
 down unconditionally on exit.
+
+## Protocol conformance
+
+`scripts/test-protocol.sh` runs the same replica and validates the MCP protocol
+surface with `@mcpjam/cli@7.5.0` and `mcp-testbench` 0.4.0 using an ephemeral
+synthetic bearer token. Reports are written to `tests/Protocol/reports/`.
