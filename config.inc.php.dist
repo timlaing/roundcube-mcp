@@ -61,7 +61,8 @@ $config['roundcube_mcp_allowed_scopes'] = [
     'contacts.write',
 ];
 
-// No automatic folder grant; consent explicitly selects folders.
+// Blank means all folders are permitted (minus hidden folders); otherwise an
+// explicit list of folders consented for the app.
 $config['roundcube_mcp_default_folders'] = [];
 
 // Admin deny list - cannot be overridden by users.

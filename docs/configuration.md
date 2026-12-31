@@ -21,7 +21,7 @@ of IMAP/SMTP hosts, TLS, database DSN, address books and login/MFA settings.
 | `roundcube_mcp_refresh_token_ttl`          | `2592000`                | 30 days, rotated                           |
 | `roundcube_mcp_authorization_code_ttl`     | `120`                    | Single use, S256 PKCE                      |
 | `roundcube_mcp_allowed_scopes`             | all scopes               | Admin ceiling, never auto-granted          |
-| `roundcube_mcp_default_folders`            | empty                    | No automatic folder grant                  |
+| `roundcube_mcp_default_folders`            | empty                    | Blank permits all folders (minus hidden)   |
 | `roundcube_mcp_hidden_folders`             | empty                    | Admin deny list, cannot be overridden      |
 | `roundcube_mcp_send_limit_per_hour`        | `10`                     | Per-user across clients; zero denies       |
 | `roundcube_mcp_page_size_default` / `_max` | `25` / `100`             | Response bounds                            |

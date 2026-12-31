@@ -7,8 +7,8 @@
 - **Grant-bound identity.** Every MCP action derives the user and mailbox from
   the validated OAuth grant, never from caller-supplied identity. A browser
   session alone never authorizes MCP.
-- **Explicit scopes and folders.** Unknown scopes deny. Hidden folders always
-  win over allowed ones. New folders are not automatically allowed.
+- **Explicit scopes and folder exclusions.** Unknown scopes deny. Hidden folders
+  always win. A blank allowed-folder list means all folders are permitted.
 - **Backend access comes from OAuth consent.** When you approve a client in the
   browser, Roundcube's authenticated session credentials (backend user, host,
   port, TLS and decrypted password) are stored encrypted per `(user_id, client_id)`

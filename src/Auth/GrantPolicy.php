@@ -50,23 +50,19 @@ final class GrantPolicy
     }
 
     /**
-     * Folder access: explicit allowlist, with hidden/excluded taking precedence.
+     * Folder access: an empty allowlist permits all folders; hidden/excluded
+     * folders always take precedence.
      *
-     * @param list<string> $allowed  Allowed folder ids.
+     * @param list<string> $allowed  Allowed folder ids; empty means all folders.
      * @param list<string> $hidden   Hidden/excluded folder ids (take precedence).
      */
     public function folderAllowed(string $folderId, array $allowed, array $hidden): bool
     {
-        if ($folderId === '') {
+        if ($folderId === '' || in_array($folderId, $hidden, true)) {
             return false;
         }
 
-        if (in_array($folderId, $hidden, true)) {
-            return false;
-        }
-
-        // New folders are not automatically allowed.
-        return in_array($folderId, $allowed, true);
+        return $allowed === [] || in_array($folderId, $allowed, true);
     }
 
     /**
