@@ -34,8 +34,8 @@ $config['roundcube_mcp_allow_attachments'] = false;
 $config['roundcube_mcp_allow_contacts'] = true;
 
 // Allow OAuth Client ID Metadata Documents (CIMD): HTTPS URL as client_id.
-// Disabled by default; enables discovery and public PKCE clients only.
-$config['roundcube_mcp_allow_cimd'] = false;
+// Enabled by default; enables discovery and public PKCE clients only.
+$config['roundcube_mcp_allow_cimd'] = true;
 // Upper bound for caching validated CIMD documents (seconds, 0-3600).
 $config['roundcube_mcp_cimd_cache_ttl'] = 300;
 

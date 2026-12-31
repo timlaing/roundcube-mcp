@@ -88,7 +88,7 @@ final class ScaffoldTest extends TestCase
         self::assertTrue($config['roundcube_mcp_read_only']);
         self::assertFalse($config['roundcube_mcp_allow_send']);
         self::assertFalse($config['roundcube_mcp_allow_attachments']);
-        self::assertFalse($config['roundcube_mcp_allow_cimd']);
+        self::assertTrue($config['roundcube_mcp_allow_cimd']);
         self::assertSame(300, $config['roundcube_mcp_cimd_cache_ttl']);
         self::assertSame([], $config['roundcube_mcp_default_folders']);
         self::assertSame([], $config['roundcube_mcp_trusted_proxies']);
