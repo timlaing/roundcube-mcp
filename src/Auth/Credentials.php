@@ -20,8 +20,10 @@ use SodiumException;
 final class Credentials
 {
     private const WHERE_USER = ' WHERE user_id = ?';
+    private const WHERE_USER_CLIENT = ' WHERE user_id = ? AND client_id = ?';
     private const UPDATE = 'UPDATE ';
     private const INSERT = 'INSERT INTO ';
+    private const DELETE = 'DELETE FROM ';
 
     public function __construct(
         private readonly Repository $repository,
@@ -160,7 +162,7 @@ final class Credentials
         $now = date('Y-m-d H:i:s');
         $table = $db->table_name('roundcube_mcp_client_backends');
         $existing = $db->query(
-            'SELECT user_id FROM ' . $table . ' WHERE user_id = ? AND client_id = ?',
+            'SELECT user_id FROM ' . $table . self::WHERE_USER_CLIENT,
             $userId,
             $clientId
         );
@@ -169,7 +171,7 @@ final class Credentials
             $db->query(
                 self::UPDATE . $table .
                 ' SET backend_user = ?, backend_host = ?, secret = ?, nonce = ?, updated_at = ?'
-                . ' WHERE user_id = ? AND client_id = ?',
+                . self::WHERE_USER_CLIENT,
                 $backendUser,
                 $host,
                 base64_encode($cipher),
@@ -200,27 +202,23 @@ final class Credentials
      */
     public function retrieveForClient(string $userId, string $clientId): ?array
     {
-        if ($userId === '' || $clientId === '') {
-            return null;
+        $row = null;
+        if ($userId !== '' && $clientId !== '') {
+            $db = $this->repository->db();
+            $result = $db->query(
+                'SELECT backend_user, backend_host, secret, nonce FROM '
+                . $db->table_name('roundcube_mcp_client_backends') . self::WHERE_USER_CLIENT,
+                $userId,
+                $clientId
+            );
+            $candidate = $result ? $db->fetch_assoc($result) : null;
+            $row = is_array($candidate) ? $candidate : null;
         }
 
-        $db = $this->repository->db();
-        $result = $db->query(
-            'SELECT backend_user, backend_host, secret, nonce FROM '
-            . $db->table_name('roundcube_mcp_client_backends')
-            . ' WHERE user_id = ? AND client_id = ?',
-            $userId,
-            $clientId
-        );
-        $row = $result ? $db->fetch_assoc($result) : null;
-        if (!is_array($row)) {
-            return null;
-        }
-
-        $cipher = $this->decodeField($row['secret'] ?? null);
-        $nonce = $this->decodeField($row['nonce'] ?? null);
-        $backendUser = (string) ($row['backend_user'] ?? '');
-        $host = (string) ($row['backend_host'] ?? '');
+        $cipher = is_array($row) ? $this->decodeField($row['secret'] ?? null) : null;
+        $nonce = is_array($row) ? $this->decodeField($row['nonce'] ?? null) : null;
+        $backendUser = is_array($row) ? (string) ($row['backend_user'] ?? '') : '';
+        $host = is_array($row) ? (string) ($row['backend_host'] ?? '') : '';
         if ($cipher === null || $nonce === null || $backendUser === '' || $host === '') {
             return null;
         }
@@ -242,8 +240,7 @@ final class Credentials
 
         $db = $this->repository->db();
         $db->query(
-            'DELETE FROM ' . $db->table_name('roundcube_mcp_client_backends')
-            . ' WHERE user_id = ? AND client_id = ?',
+            self::DELETE . $db->table_name('roundcube_mcp_client_backends') . self::WHERE_USER_CLIENT,
             $userId,
             $clientId
         );
@@ -257,8 +254,7 @@ final class Credentials
 
         $db = $this->repository->db();
         $db->query(
-            'DELETE FROM ' . $db->table_name('roundcube_mcp_client_backends')
-            . ' WHERE user_id = ?',
+            self::DELETE . $db->table_name('roundcube_mcp_client_backends') . self::WHERE_USER,
             $userId
         );
     }
@@ -271,7 +267,7 @@ final class Credentials
 
         $db = $this->repository->db();
         $db->query(
-            'DELETE FROM ' . $db->table_name('roundcube_mcp_credentials') . self::WHERE_USER,
+            self::DELETE . $db->table_name('roundcube_mcp_credentials') . self::WHERE_USER,
             $userId
         );
         $this->deleteAllForUser($userId);
