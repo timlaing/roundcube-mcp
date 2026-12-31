@@ -23,8 +23,9 @@ public disclosure, coordinated with the maintainer.
 
 ## Security model (summary)
 
-- Plugin disabled on install; read-only when enabled; writes and sending
-  separately enabled.
+- Plugin disabled on install; writes and sending available by default at the
+  admin layer but require explicit per-app consent (mail.write / mail.send
+  scopes); administrators may restore read-only or no-send mode.
 - Per-app OAuth grants with explicit scopes and folder exclusions (blank allowlist permits all folders).
 - Credentials encrypted with a key stored outside the database and web root.
 - No storage of message bodies beyond what is needed to serve a request.

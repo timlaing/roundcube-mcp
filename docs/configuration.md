@@ -9,8 +9,8 @@ of IMAP/SMTP hosts, TLS, database DSN, address books and login/MFA settings.
 | ------------------------------------------ | ------------------------ | ------------------------------------------ |
 | `roundcube_mcp_enabled`                    | `false`                  | Admin kill switch; plugin inert until true |
 | `roundcube_mcp_public_base_url`            | empty                    | Required HTTPS origin/path in production   |
-| `roundcube_mcp_read_only`                  | `true`                   | Deny all writes/sends even with old grants |
-| `roundcube_mcp_allow_send`                 | `false`                  | Independent sending control                |
+| `roundcube_mcp_read_only`                  | `false`                  | Deny all writes/sends even with old grants |
+| `roundcube_mcp_allow_send`                 | `true`                   | Independent sending control                |
 | `roundcube_mcp_allow_attachments`          | `false`                  | Attachment extraction/download             |
 | `roundcube_mcp_allow_contacts`             | `true`                   | Contacts tools (scoped separately)         |
 | `roundcube_mcp_allow_cimd`                 | `false`                  | Allow Client ID Metadata Document URLs     |

@@ -34,9 +34,9 @@ final class GrantPolicyTest extends TestCase
         $defaults = Config::fromArray([]);
 
         self::assertSame([], $policy->effectiveScopes($defaults, $granted));
-        self::assertFalse($policy->canWrite($defaults, $granted));
+        self::assertTrue($policy->canWrite($defaults, $granted));
 
-        $readOnly = Config::fromArray(['roundcube_mcp_enabled' => true]);
+        $readOnly = Config::fromArray(['roundcube_mcp_enabled' => true, 'roundcube_mcp_read_only' => true]);
         self::assertSame(
             ['mail.read', 'folders.read', 'contacts.read'],
             $policy->effectiveScopes($readOnly, $granted)
@@ -46,6 +46,7 @@ final class GrantPolicyTest extends TestCase
         $writable = Config::fromArray([
             'roundcube_mcp_enabled' => true,
             'roundcube_mcp_read_only' => false,
+            'roundcube_mcp_allow_send' => false,
         ]);
         self::assertNotContains('mail.send', $policy->effectiveScopes($writable, $granted));
         self::assertTrue($policy->canWrite($writable, $granted));
