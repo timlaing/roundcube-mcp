@@ -160,8 +160,8 @@ try {
         $fail('token exchange failed: ' . (string) $tokenResponse->getBody());
     }
 
-    $mcpRequest = $psr17->createServerRequest('POST', 'http://127.0.0.1/mcp.php?route=mcp')
-        ->withHeader('Host', '127.0.0.1')
+    $mcpRequest = $psr17->createServerRequest('POST', 'http://mcp.example.test/mcp.php?route=mcp')
+        ->withHeader('Host', 'mcp.example.test')
         ->withHeader('Authorization', 'Bearer ' . $tokens['access_token']);
     $validated = $authorization->resourceServer()->validateAuthenticatedRequest($mcpRequest);
     if ($validated->getAttribute('oauth_client_id') !== CLIENT_ID
