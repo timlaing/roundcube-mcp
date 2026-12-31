@@ -249,7 +249,7 @@ try {
                 if ($host !== '') {
                     $html .= ' (' . $esc($host) . ')';
                 }
-                $html .= ' requests access to your mailbox.</p>';
+                $html .= ' requests access to your Roundcube session and mailbox.</p>';
                 if ($host !== '') {
                     $html .= '<p>Client ID: <code>' . $esc($clientId) . '</code></p>';
                     if (\RoundcubeMcp\Auth\CimdConsent::isFirstTimeHost($clientId, $repository->getGrants($userId))) {
@@ -287,9 +287,10 @@ try {
                 }
             }
 
+            $credentials = new \RoundcubeMcp\Auth\Credentials($repository, $config);
             $controller = new \RoundcubeMcp\Settings\SettingsController(
                 $repository,
-                new \RoundcubeMcp\Auth\Credentials($repository, $config),
+                $credentials,
                 new \RoundcubeMcp\Audit\Activity($repository),
                 $config
             );
@@ -307,6 +308,25 @@ try {
 
             if ($approvedIds === [] || !$controller->approveConsent($userId, $clientId, $approvedIds, $policy)) {
                 $respond(new Response(400, ['Content-Type' => JSON_CONTENT_TYPE], json_encode(['error' => 'no_scopes_approved'])));
+            }
+
+            // Derive backend access from the authenticated Roundcube session
+            // used for this consent, bound to this user/client pair. No second
+            // enrollment is required; fail closed if the session is unavailable.
+            $sessionBackend = \RoundcubeMcp\Auth\SessionBackend::fromRcmail($rcmail);
+            if ($sessionBackend === null) {
+                $respond(new Response(403, ['Content-Type' => JSON_CONTENT_TYPE], json_encode(['error' => 'session_backend_unavailable'])));
+            }
+            try {
+                $credentials->storeForClient(
+                    $userId,
+                    $clientId,
+                    $sessionBackend['backend_user'],
+                    $sessionBackend['secret'],
+                    $sessionBackend['host']
+                );
+            } catch (\RoundcubeMcp\Exception\PluginException) {
+                $respond(new Response(503, ['Content-Type' => JSON_CONTENT_TYPE], json_encode(['error' => 'not_configured'])));
             }
 
             $repository->createGrant($userId, $clientId, $approvedIds, implode(' ', $allowedFolders), implode(' ', $hiddenFolders));
@@ -407,7 +427,7 @@ try {
             try {
                 (new \RoundcubeMcp\Auth\BackendSession(
                     new \RoundcubeMcp\Auth\Credentials($repository, $config)
-                ))->authenticate($rcmail, (string) $userId);
+                ))->authenticate($rcmail, (string) $userId, $clientId);
             } catch (RuntimeException $e) {
                 $respond(new Response(403, ['Content-Type' => JSON_CONTENT_TYPE], json_encode([
                     'error' => 'reauthorization_required',

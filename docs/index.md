@@ -14,7 +14,7 @@ permissions.
 
 - [Installation](installation.md) - Composer or release ZIP, key provisioning and Apache configuration.
 - [Configuration](configuration.md) - settings and safe defaults.
-- [Usage](usage.md) - consent, credential enrollment and connected apps.
+- [Usage](usage.md) - consent and connected apps.
 - [Tool reference](tools.md) - all 26 tools, inputs and permissions.
 - [Security](security.md) and [Privacy](privacy.md) - permission model and data handling.
 - [Clients](clients/codex.md) - connecting Codex and other MCP clients.

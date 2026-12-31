@@ -40,7 +40,6 @@ final class SettingsController
 
         $grants = $this->repository->getGrants($userId);
         $activity = $this->activity->recent($userId);
-        $hasCredential = $this->credentials->hasCredential($userId);
 
         $status = 'AI access is disabled by the administrator.';
         if ($this->config->enabled()) {
@@ -51,15 +50,13 @@ final class SettingsController
 
         $html = '<div class="roundcube-mcp-settings">';
         $html .= '<p>' . $status . '</p>';
-        $html .= '<p>' . ($hasCredential
-            ? 'Backend credential is enrolled.'
-            : 'No backend credential enrolled.') . '</p>';
+        $html .= '<p>Backend access is granted per connected app when you approve OAuth consent; '
+            . 'no separate credential enrollment is needed.</p>';
 
         $html .= '<form method="post">'
-            . '<input type="hidden" name="_token" value="' . $esc($csrfToken) . '">';
-        $html .= '<button type="submit" name="rcmcp_action" value="enroll">Enroll backend credential</button> ';
-        $html .= '<button type="submit" name="rcmcp_action" value="revoke_all">Revoke all apps</button>';
-        $html .= '</form>';
+            . '<input type="hidden" name="_token" value="' . $esc($csrfToken) . '">'
+            . '<button type="submit" name="rcmcp_action" value="revoke_all">Revoke all apps</button>'
+            . '</form>';
 
         $html .= '<h3>Connected apps</h3>';
         if ($grants === []) {
@@ -128,24 +125,11 @@ final class SettingsController
 
             case 'revoke_all':
                 $this->repository->revokeAccess($userId);
-                // Disconnecting all apps also retires the enrolled backend
-                // credential so no stale mailbox password remains usable.
+                // Disconnecting all apps also retires any stored backend
+                // credentials so no stale mailbox credential remains usable.
                 $this->credentials->revoke($userId);
                 $this->activity->record($userId, 'revoke', 'ok');
                 $handled = true;
-                break;
-
-            case 'enroll':
-                $backendUser = $post['backend_user'] ?? null;
-                $secret = $post['backend_secret'] ?? null;
-                if (
-                    is_string($backendUser) && is_string($secret)
-                    && $backendUser !== '' && $secret !== ''
-                ) {
-                    $this->credentials->store($userId, $backendUser, $secret);
-                    $this->activity->record($userId, 'credential', 'ok');
-                    $handled = true;
-                }
                 break;
 
             default:

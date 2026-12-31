@@ -26,14 +26,15 @@ daemon, database or AI service is required.
   contacts (see the [tool reference](docs/tools.md)).
 - **OAuth 2.0 + PKCE**, CSRF-protected consent, public PKCE client registration,
   token refresh/rotation/revocation and discovery metadata.
-- **Explicit backend credentials** encrypted with libsodium; no browser cookie
-  or webmail password scraping. IMAP reads use PEEK and do not alter Seen flags.
+- **OAuth consent grants backend access** using the authenticated Roundcube
+  session, encrypted per user/client with libsodium; no secondary enrollment and
+  no browser cookie scraping. IMAP reads use PEEK and do not alter Seen flags.
 - **Folder isolation**: hidden folders are filtered before every backend call;
   allowed folders are explicitly selected per app.
 - **Safe defaults**: disabled on install, read-only when enabled, sending
   separately opt-in with a per-user hourly cap.
-- **Native Roundcube settings** for credential enrollment, connected apps,
-  revocation and metadata-only activity.
+- **Native Roundcube settings** for connected apps, revocation and
+  metadata-only activity.
 
 ## Installation
 
@@ -49,8 +50,8 @@ checksum, and extract the `roundcube_mcp/` directory into your Roundcube
 `plugins/` directory.
 
 Then generate protected key material, configure `config.inc.php`, add
-`roundcube_mcp` to `$config['plugins']`, register your MCP client and enroll a
-backend credential in Roundcube Settings ▸ AI (MCP) access. On Apache with
+`roundcube_mcp` to `$config['plugins']`, and connect your MCP client with OAuth
+browser login and consent. On Apache with
 `mod_php`, enable `CGIPassAuth On` so bearer tokens reach PHP.
 
 See [Installation](docs/installation.md) and [Configuration](docs/configuration.md)

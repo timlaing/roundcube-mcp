@@ -44,4 +44,8 @@ class rcmail // NOSONAR - upstream Roundcube class name
     public function login(string $user, string $password, string $host = ''): bool // NOSONAR - upstream API
     {
     }
+
+    public function decrypt(string $data): string|false // NOSONAR - upstream API
+    {
+    }
 }

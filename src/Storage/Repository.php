@@ -687,6 +687,10 @@ final class Repository // NOSONAR - single persistence boundary for a small plug
                 'DELETE FROM ' . $db->table_name('roundcube_mcp_grants') . ' WHERE user_id = ?',
                 $userId
             );
+            $db->query(
+                'DELETE FROM ' . $db->table_name('roundcube_mcp_client_backends') . ' WHERE user_id = ?',
+                $userId
+            );
         } else {
             $db->query(
                 self::UPDATE . $db->table_name('roundcube_mcp_access_tokens')
@@ -708,6 +712,12 @@ final class Repository // NOSONAR - single persistence boundary for a small plug
             );
             $db->query(
                 'DELETE FROM ' . $db->table_name('roundcube_mcp_grants')
+                . ' WHERE user_id = ? AND client_id = ?',
+                $userId,
+                $clientId
+            );
+            $db->query(
+                'DELETE FROM ' . $db->table_name('roundcube_mcp_client_backends')
                 . ' WHERE user_id = ? AND client_id = ?',
                 $userId,
                 $clientId
