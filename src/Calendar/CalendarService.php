@@ -72,7 +72,7 @@ final class CalendarService
 
         return $range === null ? [] : $this->backend->listEvents(
             $calendarId,
-            $this->boundLimit($limit),
+            max(1, min(100, $limit)),
             max(0, $offset),
             $range[0],
             $range[1]
@@ -109,7 +109,7 @@ final class CalendarService
         return $this->backend->searchEvents(
             mb_substr($cleanQuery, 0, 200),
             count($permitted) === 1 ? $permitted[0] : $permitted,
-            $this->boundLimit($limit),
+            max(1, min(100, $limit)),
             max(0, $offset),
             $bounds[0],
             $bounds[1]
@@ -254,11 +254,6 @@ final class CalendarService
         return $id !== ''
             && strlen($id) <= 255
             && preg_match('/[\x00-\x1F\x7F]/', $id) !== 1;
-    }
-
-    private function boundLimit(int $limit): int
-    {
-        return max(1, min(100, $limit));
     }
 
     /**
