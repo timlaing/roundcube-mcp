@@ -21,9 +21,10 @@ daemon, database or AI service is required.
 
 ## Capabilities
 
-- **26 MCP tools** covering mail read/search/threads, attachments, drafts,
-  reply/forward, controlled sending, message/folder management and personal
-  contacts (see the [tool reference](docs/tools.md)).
+- **36 MCP tools** covering mail read/search/threads, attachments, drafts,
+  reply/forward, controlled sending, message/folder management, personal
+  contacts, native calendar events and additional address-book lookup
+  (see the [tool reference](docs/tools.md)).
 - **OAuth 2.0 + PKCE**, CSRF-protected consent, public PKCE client registration,
   token refresh/rotation/revocation and discovery metadata.
 - **OAuth consent grants backend access** using the authenticated Roundcube

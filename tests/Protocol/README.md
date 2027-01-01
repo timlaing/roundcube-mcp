@@ -10,7 +10,7 @@ endpoint (issue #66).
   harmless `roundcube_mcp_ping` fixture only.
 - `mcp-testbench` 0.4.0 schema lint and breaking-change checks against the
   same endpoint.
-- A reviewed 27-tool baseline (26 application tools plus `roundcube_mcp_ping`)
+- A reviewed 37-tool baseline (36 application tools plus `roundcube_mcp_ping`)
   in `mcp-snapshot.json` and `baseline.json`.
 
 No production-only fixture tools are invoked.

@@ -35,6 +35,14 @@ $config['roundcube_mcp_allow_attachments'] = false;
 // Contacts tools; scoped separately from mail.
 $config['roundcube_mcp_allow_contacts'] = true;
 
+// Calendar tools (native Roundcube Calendar plugin required; fails closed when absent).
+// Enabled by default at the admin layer; requires explicit calendar.read/calendar.write consent.
+$config['roundcube_mcp_allow_calendar'] = true;
+
+// Read-only directory lookup across additional native address books.
+// Enabled by default at the admin layer; requires explicit contacts.directory.read consent.
+$config['roundcube_mcp_allow_contacts_directory'] = true;
+
 // Allow OAuth Client ID Metadata Documents (CIMD): HTTPS URL as client_id.
 // Enabled by default; enables discovery and public PKCE clients only.
 $config['roundcube_mcp_allow_cimd'] = true;
@@ -61,14 +69,19 @@ $config['roundcube_mcp_allowed_scopes'] = [
     'folders.write',
     'contacts.read',
     'contacts.write',
+    'calendar.read',
+    'calendar.write',
+    'contacts.directory.read',
 ];
 
 // Blank means all folders are permitted (minus hidden folders); otherwise an
 // explicit list of folders consented for the app.
 $config['roundcube_mcp_default_folders'] = [];
 
-// Admin deny list - cannot be overridden by users.
+// Admin deny lists - cannot be overridden by users, grants or tool arguments.
 $config['roundcube_mcp_hidden_folders'] = [];
+$config['roundcube_mcp_hidden_calendars'] = [];
+$config['roundcube_mcp_hidden_address_books'] = [];
 
 // Per-user hourly send cap across all clients; zero denies.
 $config['roundcube_mcp_send_limit_per_hour'] = 10;

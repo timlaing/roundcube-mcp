@@ -41,6 +41,7 @@ final class GrantPolicy
         return [
             'mail.read', 'folders.read', 'mail.write', 'mail.send',
             'folders.write', 'contacts.read', 'contacts.write',
+            'calendar.read', 'calendar.write', 'contacts.directory.read',
         ];
     }
 
@@ -83,7 +84,7 @@ final class GrantPolicy
                 $granted,
                 static fn (string $s): bool => !in_array(
                     $s,
-                    ['mail.write', 'mail.send', 'folders.write', 'contacts.write'],
+                    ['mail.write', 'mail.send', 'folders.write', 'contacts.write', 'calendar.write'],
                     true
                 )
             ));
@@ -103,12 +104,58 @@ final class GrantPolicy
             ));
         }
 
+        if (!$config->allowCalendar()) {
+            $granted = array_values(array_filter(
+                $granted,
+                static fn (string $s): bool => !in_array($s, ['calendar.read', 'calendar.write'], true)
+            ));
+        }
+
+        if (!$config->allowContactsDirectory() || !$config->allowContacts()) {
+            $granted = array_values(array_filter(
+                $granted,
+                static fn (string $s): bool => $s !== 'contacts.directory.read'
+            ));
+        }
+
         if (!$config->allowAttachments()) {
             // Attachment access is governed by mail.read plus separate enablement;
             // no separate scope, so nothing to strip here.
         }
 
         return $granted;
+    }
+
+    /**
+     * Resolve the permitted resource IDs from an optional caller selection,
+     * an explicit allowed predicate and (when unselected) an enumeration callback.
+     *
+     * @param string|array<int, string>|null $selected
+     * @param callable(string): bool $allowed
+     * @param (callable(): list<string>)|null $all
+     * @return list<string>
+     */
+    public static function permittedResources(
+        string|array|null $selected,
+        callable $allowed,
+        ?callable $all = null
+    ): array {
+        $candidates = [];
+        if (is_string($selected)) {
+            $candidates = [$selected];
+        } elseif (is_array($selected)) {
+            $candidates = $selected;
+        } elseif ($all !== null) {
+            $candidates = $all();
+        }
+        $permitted = [];
+        foreach ($candidates as $id) {
+            if ($allowed($id)) {
+                $permitted[] = $id;
+            }
+        }
+
+        return $permitted;
     }
 
     /**

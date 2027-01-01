@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace RoundcubeMcp\Contacts;
 
 use RoundcubeMcp\Auth\GrantPolicy;
+use RoundcubeMcp\Config;
 
 /**
  * Personal address book operations through native Roundcube APIs (R11).
@@ -14,9 +15,14 @@ use RoundcubeMcp\Auth\GrantPolicy;
  */
 final class ContactService
 {
+    /**
+     * @param list<string> $hiddenBooks
+     */
     public function __construct(
         private readonly ContactBackend $backend,
         private readonly GrantPolicy $policy,
+        private readonly ?Config $config = null,
+        private readonly array $hiddenBooks = [],
     ) {
     }
 
@@ -26,7 +32,7 @@ final class ContactService
      */
     public function listContacts(array $scopes, int $limit = 25, int $offset = 0): array
     {
-        if (!$this->policy->scopesGranted($scopes, ['contacts.read'])) {
+        if (!$this->personalAllowed() || !$this->policy->scopesGranted($scopes, ['contacts.read'])) {
             return [];
         }
 
@@ -39,7 +45,11 @@ final class ContactService
      */
     public function searchContacts(string $query, array $scopes, int $limit = 25, int $offset = 0): array
     {
-        if (!$this->policy->scopesGranted($scopes, ['contacts.read']) || trim($query) === '') {
+        if (
+            !$this->personalAllowed()
+            || !$this->policy->scopesGranted($scopes, ['contacts.read'])
+            || trim($query) === ''
+        ) {
             return [];
         }
 
@@ -56,7 +66,11 @@ final class ContactService
      */
     public function getContact(string $contactId, array $scopes): ?array
     {
-        if (!$this->policy->scopesGranted($scopes, ['contacts.read']) || $contactId === '') {
+        if (
+            !$this->personalAllowed()
+            || !$this->policy->scopesGranted($scopes, ['contacts.read'])
+            || $contactId === ''
+        ) {
             return null;
         }
 
@@ -73,7 +87,8 @@ final class ContactService
         $name = isset($data['name']) && is_string($data['name']) ? trim($data['name']) : '';
         $email = isset($data['email']) && is_string($data['email']) ? trim($data['email']) : '';
 
-        $valid = $this->policy->scopesGranted($scopes, ['contacts.write'])
+        $valid = $this->personalAllowed()
+            && $this->policy->scopesGranted($scopes, ['contacts.write'])
             && ($name !== '' || $email !== '')
             && ($email === '' || filter_var($email, FILTER_VALIDATE_EMAIL) !== false);
 
@@ -98,7 +113,11 @@ final class ContactService
      */
     public function deleteContact(string $contactId, array $scopes): bool
     {
-        if ($contactId === '' || !$this->policy->scopesGranted($scopes, ['contacts.write'])) {
+        if (
+            $contactId === ''
+            || !$this->personalAllowed()
+            || !$this->policy->scopesGranted($scopes, ['contacts.write'])
+        ) {
             return false;
         }
 
@@ -108,5 +127,12 @@ final class ContactService
     private function boundLimit(int $limit): int
     {
         return max(1, min(100, $limit));
+    }
+
+    private function personalAllowed(): bool
+    {
+        $hidden = array_merge($this->hiddenBooks, $this->config?->hiddenAddressBooks() ?? []);
+
+        return !in_array('0', $hidden, true);
     }
 }

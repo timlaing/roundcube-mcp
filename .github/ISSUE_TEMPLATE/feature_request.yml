@@ -6,7 +6,8 @@ body:
     attributes:
       value: |
         Check existing issues first - the project intentionally keeps scope narrow
-        (no AI inference, OCR, calendar, queues, etc.).
+        (no AI inference, OCR, queues, etc.). Native calendar and expanded contacts
+        access are opt-in per app via explicit scopes.
   - type: textarea
     id: problem
     attributes:

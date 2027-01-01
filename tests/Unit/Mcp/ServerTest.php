@@ -36,7 +36,7 @@ final class ServerTest extends TestCase
         $context = new ToolContext('1', ['mail.read'], ['INBOX'], []);
         self::assertSame('1', $context->userId);
         self::assertSame(['mail.read'], $context->scopes);
-        self::assertCount(26, Tools::allDefinitions());
+        self::assertCount(36, Tools::allDefinitions());
         self::assertSame(['status' => 'ok', 'server' => 'roundcube-mcp'], Tools::ping());
     }
 
