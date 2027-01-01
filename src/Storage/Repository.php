@@ -165,11 +165,7 @@ final class Repository // NOSONAR - single persistence boundary for a small plug
 
     public function getScopeEntityByIdentifier(string $identifier): ?ScopeEntityInterface
     {
-        $allowed = [
-            'mail.read', 'folders.read', 'mail.write', 'mail.send',
-            'folders.write', 'contacts.read', 'contacts.write',
-        ];
-        if (!in_array($identifier, $allowed, true)) {
+        if ($identifier === '' || !in_array($identifier, GrantPolicy::knownScopes(), true)) {
             return null;
         }
 

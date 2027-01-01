@@ -83,6 +83,7 @@ namespace RoundcubeMcp\Tests\Unit\Calendar {
                 /** @var array<string, mixed>|null */
                 public ?array $updated = null;
                 public bool $virtual = false;
+                public bool $recurring = false;
 
                 /** @return array<int|string, array<string, mixed>> */
                 public function list_calendars($filter = 0, &$tree = null)
@@ -106,7 +107,7 @@ namespace RoundcubeMcp\Tests\Unit\Calendar {
                         'start' => new \DateTime('2026-01-01T10:00:00+00:00'),
                         'end' => new \DateTime('2026-01-01T11:00:00+00:00'),
                         'allday' => false,
-                        'description' => str_repeat('D', 5000),
+                        'description' => str_repeat('D', 5000) . ' Needle',
                         'location' => 'Room',
                     ]];
                 }
@@ -124,6 +125,9 @@ namespace RoundcubeMcp\Tests\Unit\Calendar {
                         'allday' => false,
                         'description' => str_repeat('D', 5000),
                         'location' => 'Room',
+                        'attendees' => [['email' => 'bob@example.test']],
+                        'valarms' => [['trigger' => '-PT15M']],
+                        'recurrence' => $this->recurring ? ['FREQ' => 'WEEKLY'] : null,
                     ];
                 }
 
@@ -165,6 +169,7 @@ namespace RoundcubeMcp\Tests\Unit\Calendar {
             self::assertSame('Meeting', $backend->listEvents('cal1', 25, 0)[0]['title']);
             self::assertTrue($driver->virtual);
             self::assertSame(4000, strlen($backend->searchEvents('Meeting', 'cal1', 25, 0)[0]['description']));
+            self::assertCount(1, $backend->searchEvents('Needle', 'cal1', 25, 0));
 
             self::assertNotNull($backend->createEvent('cal1', [
                 'title' => 'New',
@@ -180,7 +185,12 @@ namespace RoundcubeMcp\Tests\Unit\Calendar {
             self::assertNotNull($backend->updateEvent('cal1', 'e1', ['title' => 'Renamed']));
             self::assertSame('existing-uid', $driver->updated['uid']);
             self::assertSame(5000, strlen((string) $driver->updated['description']));
+            self::assertSame([['email' => 'bob@example.test']], $driver->updated['attendees']);
+            self::assertSame([['trigger' => '-PT15M']], $driver->updated['valarms']);
 
+            $driver->recurring = true;
+            self::assertFalse($backend->deleteEvent('cal1', 'e1'));
+            $driver->recurring = false;
             self::assertTrue($backend->deleteEvent('cal1', 'e1'));
             self::assertFalse($backend->deleteEvent('cal1', 'missing'));
         }

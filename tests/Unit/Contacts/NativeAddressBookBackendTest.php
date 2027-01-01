@@ -51,7 +51,12 @@ final class NativeAddressBookBackendTest extends TestCase
                 $this->lastFields = is_array($field) ? $field : [$field];
 
                 return new \rcube_addressbook_results([
-                    ['ID' => '1', 'name' => 'Alice Smith', 'email:home' => 'accounts@example.test'],
+                    [
+                        'ID' => '1',
+                        'name' => 'Alice Smith',
+                        'email' => ['first@example.test', 'accounts@example.test'],
+                    ],
+                    ['ID' => '2', 'name' => 'Bob', 'email:home' => 'bob@example.test'],
                 ]);
             }
         };
@@ -86,9 +91,13 @@ final class NativeAddressBookBackendTest extends TestCase
     public function testCrossBookOffsetIsAppliedOnce(): void
     {
         $rcmail = \rcmail::get_instance();
-        $rcmail->sources = ['team' => ['id' => 'team', 'readonly' => false]];
+        $rcmail->sources = [
+            'bookA' => ['id' => 'bookA', 'readonly' => false],
+            'bookB' => ['id' => 'bookB', 'readonly' => false],
+        ];
         $backend = new NativeAddressBookBackend();
-        self::assertSame([], $backend->searchContacts('Alice', ['team', 'unknown'], 25, 5));
-        self::assertCount(1, $backend->searchContacts('Alice', ['team', 'unknown'], 25, 0));
+        self::assertCount(4, $backend->searchContacts('example.test', ['bookA', 'bookB'], 25, 0));
+        self::assertCount(1, $backend->searchContacts('example.test', ['bookA', 'bookB'], 25, 3));
+        self::assertSame([], $backend->searchContacts('example.test', ['bookA', 'bookB'], 25, 4));
     }
 }

@@ -50,6 +50,9 @@ final class RepositoryTest extends TestCase
     public function testScopesAndUnsupportedPasswordGrant(): void
     {
         self::assertInstanceOf(Scope::class, $this->repo->getScopeEntityByIdentifier('mail.read'));
+        foreach (['calendar.read', 'calendar.write', 'contacts.directory.read'] as $scope) {
+            self::assertInstanceOf(Scope::class, $this->repo->getScopeEntityByIdentifier($scope));
+        }
         self::assertNull($this->repo->getScopeEntityByIdentifier('unknown.scope'));
 
         $client = new Client();

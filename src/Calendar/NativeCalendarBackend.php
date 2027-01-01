@@ -146,27 +146,24 @@ final class NativeCalendarBackend implements CalendarBackend
             return null;
         }
 
-        return [
-            'id' => $eventId,
-            'calendar' => $calendarId,
-            'uid' => isset($current['uid']) && is_string($current['uid']) && $current['uid'] !== ''
-                ? $current['uid']
-                : bin2hex(random_bytes(8)) . '@roundcube-mcp',
-            'title' => isset($data['title']) && is_string($data['title'])
-                ? (string) $data['title']
-                : (string) ($current['title'] ?? ''),
-            'start' => new \DateTime($this->nativeDate($data['start'] ?? null, $current['start'] ?? null)),
-            'end' => new \DateTime($this->nativeDate($data['end'] ?? null, $current['end'] ?? null)),
-            'allday' => isset($data['all_day'])
-                ? (bool) $data['all_day']
-                : (bool) ($current['allday'] ?? false),
-            'description' => isset($data['description']) && is_string($data['description'])
-                ? (string) $data['description']
-                : (string) ($current['description'] ?? ''),
-            'location' => isset($data['location']) && is_string($data['location'])
-                ? (string) $data['location']
-                : (string) ($current['location'] ?? ''),
-        ];
+        $native = $current;
+        $native['id'] = $eventId;
+        $native['calendar'] = $calendarId;
+        if (!isset($native['uid']) || !is_string($native['uid']) || $native['uid'] === '') {
+            $native['uid'] = bin2hex(random_bytes(8)) . '@roundcube-mcp';
+        }
+        foreach (['title' => 'title', 'description' => 'description', 'location' => 'location'] as $key => $target) {
+            if (isset($data[$key]) && is_string($data[$key])) {
+                $native[$target] = $data[$key];
+            }
+        }
+        if (isset($data['all_day'])) {
+            $native['allday'] = (bool) $data['all_day'];
+        }
+        $native['start'] = new \DateTime($this->nativeDate($data['start'] ?? null, $current['start'] ?? null));
+        $native['end'] = new \DateTime($this->nativeDate($data['end'] ?? null, $current['end'] ?? null));
+
+        return $native;
     }
 
     private function nativeDate(mixed $override, mixed $current): string
@@ -181,7 +178,13 @@ final class NativeCalendarBackend implements CalendarBackend
     public function deleteEvent(string $calendarId, string $eventId): bool
     {
         $driver = $this->driver();
-        if ($this->getEvent($calendarId, $eventId) === null) {
+        $current = $driver->get_event(['id' => $eventId, 'calendar' => $calendarId]);
+        $existing = is_array($current) ? $this->normalizeEvent($current) : null;
+        if ($existing === null || $existing['calendar_id'] !== $calendarId || $existing['id'] !== $eventId) {
+            return false;
+        }
+        // Fail closed on recurring events: a single delete must never remove a series.
+        if (!empty($current['recurrence']) || !empty($current['recurrence_id'])) {
             return false;
         }
 
@@ -256,17 +259,17 @@ final class NativeCalendarBackend implements CalendarBackend
             if (!is_array($row)) {
                 continue;
             }
+            $eventCalendar = (string) ($row['calendar'] ?? '');
+            if ($calendarId !== null && $eventCalendar !== $calendarId) {
+                continue;
+            }
+            if ($query !== null && !$this->rowMatches($row, $query)) {
+                continue;
+            }
             $event = $this->normalizeEvent($row);
-            if ($event === null) {
-                continue;
+            if ($event !== null) {
+                $events[] = $event;
             }
-            if ($calendarId !== null && $event['calendar_id'] !== $calendarId) {
-                continue;
-            }
-            if ($query !== null && !$this->matchesQuery($event, $query)) {
-                continue;
-            }
-            $events[] = $event;
         }
 
         return array_slice($events, $offset, $limit);
@@ -299,17 +302,24 @@ final class NativeCalendarBackend implements CalendarBackend
     }
 
     /**
-     * @param array<string, mixed> $event
+     * @param array<string, mixed> $row
      */
-    private function matchesQuery(array $event, string $query): bool
+    private function rowMatches(array $row, string $query): bool
     {
         $needle = mb_strtolower(trim($query));
+        if ($needle === '') {
+            return false;
+        }
+        foreach (['title', 'description', 'location'] as $field) {
+            $value = isset($row[$field]) && is_string($row[$field])
+                ? mb_strtolower(strip_tags($row[$field]))
+                : '';
+            if (str_contains($value, $needle)) {
+                return true;
+            }
+        }
 
-        return $needle !== '' && (
-            str_contains(mb_strtolower((string) $event['title']), $needle)
-            || str_contains(mb_strtolower((string) $event['description']), $needle)
-            || str_contains(mb_strtolower((string) $event['location']), $needle)
-        );
+        return false;
     }
 
     private function text(mixed $value, int $max): string

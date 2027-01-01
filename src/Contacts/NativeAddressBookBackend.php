@@ -49,9 +49,13 @@ final class NativeAddressBookBackend implements AddressBookBackend
         $remainingLimit = max(1, $limit);
         foreach ($this->searchableBooks($bookId) as $id) {
             $matches = $this->bookMatches($id, $query);
-            $slice = array_slice($matches, $remainingOffset);
+            $count = count($matches);
+            if ($remainingOffset >= $count) {
+                $remainingOffset -= $count;
+                continue;
+            }
+            $slice = array_slice($matches, $remainingOffset, $remainingLimit);
             $remainingOffset = 0;
-            $slice = array_slice($slice, 0, $remainingLimit);
             $combined = array_merge($combined, $slice);
             $remainingLimit -= count($slice);
             if ($remainingLimit <= 0) {
@@ -89,9 +93,11 @@ final class NativeAddressBookBackend implements AddressBookBackend
         $rows = $this->fetchRecords($this->book($id), $query, self::MAX_RECORDS);
         $matches = [];
         foreach ($rows as $row) {
-            $contact = $this->normalize($row, $id);
-            if ($contact !== null && $this->matches($contact, $query)) {
-                $matches[] = $contact;
+            if ($this->matches($row, $query)) {
+                $contact = $this->normalize($row, $id);
+                if ($contact !== null) {
+                    $matches[] = $contact;
+                }
             }
         }
 
@@ -231,15 +237,27 @@ final class NativeAddressBookBackend implements AddressBookBackend
     }
 
     /**
-     * @param array<string, mixed> $contact
+     * @param array<string, mixed> $row
      */
-    private function matches(array $contact, string $query): bool
+    private function matches(array $row, string $query): bool
     {
         $needle = mb_strtolower(trim($query));
+        if ($needle === '') {
+            return false;
+        }
+        $fields = [
+            is_string($row['name'] ?? null) ? strip_tags($row['name']) : '',
+            $row['email:home'] ?? $row['email'] ?? '',
+            $row['email:work'] ?? '',
+        ];
+        foreach ($fields as $field) {
+            foreach (is_array($field) ? $field : [$field] as $value) {
+                if (is_string($value) && str_contains(mb_strtolower($value), $needle)) {
+                    return true;
+                }
+            }
+        }
 
-        return $needle !== '' && (
-            str_contains(mb_strtolower((string) $contact['name']), $needle)
-            || str_contains(mb_strtolower((string) $contact['email']), $needle)
-        );
+        return false;
     }
 }

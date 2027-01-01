@@ -171,7 +171,10 @@ final class CalendarService
             return null;
         }
         $clean = $this->cleanEventData($data, false);
-        $current = $clean === null ? null : $this->getEvent($calendarId, $eventId, $scopes, $hidden);
+        $current = $clean === null ? null : $this->backend->getEvent($calendarId, $eventId);
+        if ($current !== null && (string) ($current['calendar_id'] ?? $calendarId) !== $calendarId) {
+            $current = null;
+        }
         if ($current !== null) {
             $start = isset($clean['start']) && is_string($clean['start'])
                 ? $clean['start']

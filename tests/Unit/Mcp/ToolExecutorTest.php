@@ -286,6 +286,15 @@ final class ToolExecutorTest extends TestCase
             self::assertArrayNotHasKey('error', $result, $name);
         }
 
+        self::assertSame('cal1', $executor->execute('list_calendars', [], $ctx)['calendars'][0]['id']);
+        self::assertSame('e1', $executor->execute('list_events', ['calendar_id' => 'cal1'], $ctx)['events'][0]['id']);
+        self::assertSame('e1', $executor->execute('search_events', ['query' => 'Synthetic'], $ctx)['events'][0]['id']);
+        self::assertSame('Updated', $executor->execute('update_event', ['calendar_id' => 'cal1', 'event_id' => 'e1', 'title' => 'Updated'], $ctx)['title']);
+        self::assertSame(['deleted' => true], $executor->execute('delete_event', ['calendar_id' => 'cal1', 'event_id' => 'e1'], $ctx));
+        self::assertSame('book1', $executor->execute('list_address_books', [], $ctx)['address_books'][0]['id']);
+        self::assertSame('book1', $executor->execute('list_address_book_contacts', ['book_id' => 'book1'], $ctx)['contacts'][0]['book_id']);
+        self::assertSame('Synthetic', $executor->execute('search_address_books', ['query' => 'Synthetic'], $ctx)['contacts'][0]['name']);
+
         // Rate limit on send cap.
         $repo->db()->query(
             'INSERT INTO roundcube_mcp_activity (user_id, client_id, action, outcome, created_at) VALUES (?, ?, ?, ?, ?)',
