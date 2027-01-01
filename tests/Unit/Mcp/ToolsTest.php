@@ -10,12 +10,12 @@ use RoundcubeMcp\Mcp\Tools;
 
 final class ToolsTest extends TestCase
 {
-    public function testAllTwentySixDefinitionsAreUniqueAndValidated(): void
+    public function testAllThirtySixDefinitionsAreUniqueAndValidated(): void
     {
         $definitions = Tools::allDefinitions();
         $names = array_column($definitions, 'name');
 
-        self::assertCount(26, $definitions);
+        self::assertCount(36, $definitions);
         self::assertSame($names, array_values(array_unique($names)));
 
         foreach ($definitions as $definition) {

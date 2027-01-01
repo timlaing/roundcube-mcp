@@ -18,7 +18,7 @@ use RoundcubeMcp\Exception\PluginException;
  *
  * Wraps the official MCP SDK's Streamable HTTP transport. Authentication is
  * performed by the caller before this is invoked. When a ToolExecutor and
- * authorized ToolContext are supplied, all 26 tool definitions are exposed
+ * authorized ToolContext are supplied, all 36 tool definitions are exposed
  * and dispatched through the central policy boundary.
  */
 final class Server

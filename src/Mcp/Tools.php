@@ -404,7 +404,183 @@ final class Tools
     }
 
     /**
-     * All 26 advertised tool definitions (R07-R11).
+     * Calendar tool definitions introduced in issue #79.
+     *
+     * @return list<array{name: string, description: string, scope: string, inputSchema: array<string, mixed>}>
+     */
+    public static function calendarDefinitions(): array
+    {
+        $empty = ['type' => 'object', 'properties' => new \stdClass(), 'additionalProperties' => false];
+        $limit = ['type' => 'integer', 'minimum' => 1, 'maximum' => 100];
+        $offset = ['type' => 'integer', 'minimum' => 0, 'maximum' => 500000];
+
+        return [
+            [
+                'name' => 'list_calendars',
+                'description' => 'List calendars permitted by the admin and grant exclusions.',
+                'scope' => 'calendar.read',
+                'inputSchema' => $empty,
+            ],
+            [
+                'name' => 'list_events',
+                'description' => 'List events in a permitted calendar within a bounded time range. Untrusted content.',
+                'scope' => 'calendar.read',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'required' => ['calendar_id'],
+                    'properties' => [
+                        'calendar_id' => ['type' => 'string', 'maxLength' => 255],
+                        'start' => ['type' => 'string', 'maxLength' => 32],
+                        'end' => ['type' => 'string', 'maxLength' => 32],
+                        'limit' => $limit,
+                        'offset' => $offset,
+                    ],
+                    'additionalProperties' => false,
+                ],
+            ],
+            [
+                'name' => 'search_events',
+                'description' => 'Search events by text across permitted calendars. Untrusted content.',
+                'scope' => 'calendar.read',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'required' => ['query'],
+                    'properties' => [
+                        'query' => ['type' => 'string', 'maxLength' => 200],
+                        'calendar_id' => ['type' => 'string', 'maxLength' => 255],
+                        'start' => ['type' => 'string', 'maxLength' => 32],
+                        'end' => ['type' => 'string', 'maxLength' => 32],
+                        'limit' => $limit,
+                        'offset' => $offset,
+                    ],
+                    'additionalProperties' => false,
+                ],
+            ],
+            [
+                'name' => 'get_event',
+                'description' => 'Read a single permitted calendar event. Untrusted content.',
+                'scope' => 'calendar.read',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'required' => ['calendar_id', 'event_id'],
+                    'properties' => [
+                        'calendar_id' => ['type' => 'string', 'maxLength' => 255],
+                        'event_id' => ['type' => 'string', 'maxLength' => 255],
+                    ],
+                    'additionalProperties' => false,
+                ],
+            ],
+            [
+                'name' => 'create_event',
+                'description' => 'DESTRUCTIVE: create an event in a permitted writable calendar. '
+                    . 'Requires calendar.write and client confirmation.',
+                'scope' => 'calendar.write',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'required' => ['calendar_id', 'title', 'start', 'end'],
+                    'properties' => [
+                        'calendar_id' => ['type' => 'string', 'maxLength' => 255],
+                        'title' => ['type' => 'string', 'maxLength' => 255],
+                        'start' => ['type' => 'string', 'maxLength' => 32],
+                        'end' => ['type' => 'string', 'maxLength' => 32],
+                        'description' => ['type' => 'string', 'maxLength' => 4000],
+                        'location' => ['type' => 'string', 'maxLength' => 255],
+                        'all_day' => ['type' => 'boolean'],
+                    ],
+                    'additionalProperties' => false,
+                ],
+            ],
+            [
+                'name' => 'update_event',
+                'description' => 'Update a permitted calendar event. Requires calendar.write and client confirmation.',
+                'scope' => 'calendar.write',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'required' => ['calendar_id', 'event_id'],
+                    'properties' => [
+                        'calendar_id' => ['type' => 'string', 'maxLength' => 255],
+                        'event_id' => ['type' => 'string', 'maxLength' => 255],
+                        'title' => ['type' => 'string', 'maxLength' => 255],
+                        'start' => ['type' => 'string', 'maxLength' => 32],
+                        'end' => ['type' => 'string', 'maxLength' => 32],
+                        'description' => ['type' => 'string', 'maxLength' => 4000],
+                        'location' => ['type' => 'string', 'maxLength' => 255],
+                        'all_day' => ['type' => 'boolean'],
+                    ],
+                    'additionalProperties' => false,
+                ],
+            ],
+            [
+                'name' => 'delete_event',
+                'description' => 'Delete a permitted calendar event. Irreversible; client confirmation is recommended.',
+                'scope' => 'calendar.write',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'required' => ['calendar_id', 'event_id'],
+                    'properties' => [
+                        'calendar_id' => ['type' => 'string', 'maxLength' => 255],
+                        'event_id' => ['type' => 'string', 'maxLength' => 255],
+                    ],
+                    'additionalProperties' => false,
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * Address book directory tool definitions introduced in issue #79.
+     *
+     * @return list<array{name: string, description: string, scope: string, inputSchema: array<string, mixed>}>
+     */
+    public static function directoryDefinitions(): array
+    {
+        $limit = ['type' => 'integer', 'minimum' => 1, 'maximum' => 100];
+        $offset = ['type' => 'integer', 'minimum' => 0, 'maximum' => 500000];
+        $empty = ['type' => 'object', 'properties' => new \stdClass(), 'additionalProperties' => false];
+
+        return [
+            [
+                'name' => 'list_address_books',
+                'description' => 'List additional address books permitted by the admin and grant exclusions.',
+                'scope' => 'contacts.directory.read',
+                'inputSchema' => $empty,
+            ],
+            [
+                'name' => 'list_address_book_contacts',
+                'description' => 'List contacts from an additional permitted address book. Untrusted content.',
+                'scope' => 'contacts.directory.read',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'required' => ['book_id'],
+                    'properties' => [
+                        'book_id' => ['type' => 'string', 'maxLength' => 255],
+                        'limit' => $limit,
+                        'offset' => $offset,
+                    ],
+                    'additionalProperties' => false,
+                ],
+            ],
+            [
+                'name' => 'search_address_books',
+                'description' => 'Search contacts across additional permitted address books. Untrusted content.',
+                'scope' => 'contacts.directory.read',
+                'inputSchema' => [
+                    'type' => 'object',
+                    'required' => ['query'],
+                    'properties' => [
+                        'query' => ['type' => 'string', 'maxLength' => 200],
+                        'book_id' => ['type' => 'string', 'maxLength' => 255],
+                        'limit' => $limit,
+                        'offset' => $offset,
+                    ],
+                    'additionalProperties' => false,
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * All 36 advertised tool definitions (R07-R11 plus issue #79).
      *
      * @return list<array{name: string, description: string, scope: string, inputSchema: array<string, mixed>}>
      */
@@ -415,7 +591,9 @@ final class Tools
             self::attachmentDefinitions(),
             self::draftDefinitions(),
             self::managementDefinitions(),
-            self::contactDefinitions()
+            self::contactDefinitions(),
+            self::calendarDefinitions(),
+            self::directoryDefinitions()
         );
     }
 

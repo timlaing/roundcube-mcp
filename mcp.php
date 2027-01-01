@@ -252,6 +252,9 @@ try {
                     'folders.write' => 'Create, rename and delete folders',
                     'contacts.read' => 'Read contacts from the address book',
                     'contacts.write' => 'Create, update and delete contacts',
+                    'contacts.directory.read' => 'Read contacts from additional address books',
+                    'calendar.read' => 'Read calendar events',
+                    'calendar.write' => 'Create, update and delete calendar events',
                 ];
                 $css = 'body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;'
                     . 'background:#f5f7fa;color:#222;margin:0;padding:0}'
@@ -371,7 +374,13 @@ try {
                 $respond(new Response(503, ['Content-Type' => JSON_CONTENT_TYPE], json_encode(['error' => 'not_configured'])));
             }
 
-            $repository->createGrant($userId, $clientId, $approvedIds, implode(' ', $allowedFolders), implode(' ', $hiddenFolders));
+            $repository->createGrant(
+                $userId,
+                $clientId,
+                $approvedIds,
+                implode(' ', $allowedFolders),
+                implode(' ', $hiddenFolders)
+            );
 
             $approvedScopes = [];
             foreach ($authRequest->getScopes() as $scope) {
@@ -465,6 +474,8 @@ try {
                     ? array_values(array_filter(explode(' ', $grant['hidden_folders']), 'strlen'))
                     : []
             )));
+            $hiddenCalendars = $config->hiddenCalendars();
+            $hiddenAddressBooks = $config->hiddenAddressBooks();
 
             try {
                 (new \RoundcubeMcp\Auth\BackendSession(
@@ -482,6 +493,8 @@ try {
             $nativeDrafts = new \RoundcubeMcp\Mail\NativeDraftBackend($config);
             $nativeMutations = new \RoundcubeMcp\Mail\NativeMutationBackend();
             $nativeContacts = new \RoundcubeMcp\Contacts\NativeContactBackend();
+            $nativeCalendar = new \RoundcubeMcp\Calendar\NativeCalendarBackend();
+            $nativeAddressBooks = new \RoundcubeMcp\Contacts\NativeAddressBookBackend();
 
             $executor = new \RoundcubeMcp\Mcp\ToolExecutor(
                 $policy,
@@ -490,11 +503,20 @@ try {
                 new \RoundcubeMcp\Mail\AttachmentService($nativeAttachments, $policy, $config),
                 new \RoundcubeMcp\Mail\DraftService($nativeDrafts, $policy, $config),
                 new \RoundcubeMcp\Mail\MutationService($nativeMutations, $policy, $config->maxBatchMessages()),
-                new \RoundcubeMcp\Contacts\ContactService($nativeContacts, $policy),
+                new \RoundcubeMcp\Contacts\ContactService($nativeContacts, $policy, $config, $hiddenAddressBooks),
+                new \RoundcubeMcp\Calendar\CalendarService($nativeCalendar, $policy, $config),
+                new \RoundcubeMcp\Contacts\DirectoryService($nativeAddressBooks, $policy, $config),
                 $repository,
                 new \RoundcubeMcp\Audit\Activity($repository)
             );
-            $context = new \RoundcubeMcp\Mcp\ToolContext((string) $userId, $scopes, $allowed, $hidden);
+            $context = new \RoundcubeMcp\Mcp\ToolContext(
+                (string) $userId,
+                $scopes,
+                $allowed,
+                $hidden,
+                $hiddenCalendars,
+                $hiddenAddressBooks
+            );
 
             $mcpServer = new McpServer($config, $executor, $context);
             $response = $mcpServer->handle($request, $userId);

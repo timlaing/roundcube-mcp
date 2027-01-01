@@ -64,6 +64,22 @@ final class Config // NOSONAR - single flat settings accessor for a small plugin
     }
 
     /**
+     * Native Calendar plugin tools; scoped separately from mail and contacts.
+     */
+    public function allowCalendar(): bool
+    {
+        return $this->bool('allow_calendar', true);
+    }
+
+    /**
+     * Read-only directory lookup across additional native address books.
+     */
+    public function allowContactsDirectory(): bool
+    {
+        return $this->bool('allow_contacts_directory', true);
+    }
+
+    /**
      * Allow OAuth clients whose client_id is an HTTPS Client ID Metadata Document.
      */
     public function allowCimd(): bool
@@ -225,6 +241,7 @@ final class Config // NOSONAR - single flat settings accessor for a small plugin
         return $this->stringList('allowed_scopes', [
             'mail.read', 'folders.read', 'mail.write', 'mail.send',
             'folders.write', 'contacts.read', 'contacts.write',
+            'calendar.read', 'calendar.write', 'contacts.directory.read',
         ]);
     }
 
@@ -234,6 +251,26 @@ final class Config // NOSONAR - single flat settings accessor for a small plugin
     public function hiddenFolders(): array
     {
         return $this->stringList('hidden_folders', []);
+    }
+
+    /**
+     * Admin deny list for calendar identifiers (takes precedence over grants).
+     *
+     * @return list<string>
+     */
+    public function hiddenCalendars(): array
+    {
+        return $this->stringList('hidden_calendars', []);
+    }
+
+    /**
+     * Admin deny list for address book identifiers (takes precedence over grants).
+     *
+     * @return list<string>
+     */
+    public function hiddenAddressBooks(): array
+    {
+        return $this->stringList('hidden_address_books', []);
     }
 
     /**

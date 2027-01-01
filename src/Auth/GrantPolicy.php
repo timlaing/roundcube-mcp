@@ -41,6 +41,7 @@ final class GrantPolicy
         return [
             'mail.read', 'folders.read', 'mail.write', 'mail.send',
             'folders.write', 'contacts.read', 'contacts.write',
+            'calendar.read', 'calendar.write', 'contacts.directory.read',
         ];
     }
 
@@ -83,7 +84,7 @@ final class GrantPolicy
                 $granted,
                 static fn (string $s): bool => !in_array(
                     $s,
-                    ['mail.write', 'mail.send', 'folders.write', 'contacts.write'],
+                    ['mail.write', 'mail.send', 'folders.write', 'contacts.write', 'calendar.write'],
                     true
                 )
             ));
@@ -100,6 +101,20 @@ final class GrantPolicy
             $granted = array_values(array_filter(
                 $granted,
                 static fn (string $s): bool => !in_array($s, ['contacts.read', 'contacts.write'], true)
+            ));
+        }
+
+        if (!$config->allowCalendar()) {
+            $granted = array_values(array_filter(
+                $granted,
+                static fn (string $s): bool => !in_array($s, ['calendar.read', 'calendar.write'], true)
+            ));
+        }
+
+        if (!$config->allowContactsDirectory() || !$config->allowContacts()) {
+            $granted = array_values(array_filter(
+                $granted,
+                static fn (string $s): bool => $s !== 'contacts.directory.read'
             ));
         }
 

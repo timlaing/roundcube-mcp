@@ -13,6 +13,8 @@ of IMAP/SMTP hosts, TLS, database DSN, address books and login/MFA settings.
 | `roundcube_mcp_allow_send`                 | `true`                   | Independent sending control                |
 | `roundcube_mcp_allow_attachments`          | `false`                  | Attachment extraction/download             |
 | `roundcube_mcp_allow_contacts`             | `true`                   | Contacts tools (scoped separately)         |
+| `roundcube_mcp_allow_calendar`             | `true`                   | Calendar tools (native plugin required)    |
+| `roundcube_mcp_allow_contacts_directory`   | `true`                   | Additional address-book lookup             |
 | `roundcube_mcp_allow_cimd`                 | `true`                   | Allow Client ID Metadata Document URLs     |
 | `roundcube_mcp_cimd_cache_ttl`             | `300`                    | CIMD cache bound in seconds (0–3600)       |
 | `roundcube_mcp_credential_key_file`        | empty                    | Protected key file outside web root        |
@@ -23,6 +25,8 @@ of IMAP/SMTP hosts, TLS, database DSN, address books and login/MFA settings.
 | `roundcube_mcp_allowed_scopes`             | all scopes               | Admin ceiling, never auto-granted          |
 | `roundcube_mcp_default_folders`            | empty                    | Blank permits all folders (minus hidden)   |
 | `roundcube_mcp_hidden_folders`             | empty                    | Admin deny list, cannot be overridden      |
+| `roundcube_mcp_hidden_calendars`           | empty                    | Admin deny list, cannot be overridden      |
+| `roundcube_mcp_hidden_address_books`       | empty                    | Admin deny list, cannot be overridden      |
 | `roundcube_mcp_send_limit_per_hour`        | `10`                     | Per-user across clients; zero denies       |
 | `roundcube_mcp_page_size_default` / `_max` | `25` / `100`             | Response bounds                            |
 | `roundcube_mcp_max_batch_messages`         | `25`                     | Mutation bound                             |

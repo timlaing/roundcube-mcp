@@ -8,8 +8,12 @@ use PHPUnit\Framework\TestCase;
 use RoundcubeMcp\Audit\Activity;
 use RoundcubeMcp\Auth\GrantPolicy;
 use RoundcubeMcp\Config;
+use RoundcubeMcp\Calendar\CalendarBackend;
+use RoundcubeMcp\Calendar\CalendarService;
 use RoundcubeMcp\Contacts\ContactBackend;
 use RoundcubeMcp\Contacts\ContactService;
+use RoundcubeMcp\Contacts\AddressBookBackend;
+use RoundcubeMcp\Contacts\DirectoryService;
 use RoundcubeMcp\Mail\AttachmentBackend;
 use RoundcubeMcp\Mail\AttachmentService;
 use RoundcubeMcp\Mail\DraftBackend;
@@ -155,6 +159,58 @@ final class ToolExecutorTest extends TestCase
                 return true;
             }
         };
+        $calendar = new class implements CalendarBackend {
+            public function listCalendars(): array
+            {
+                return [['id' => 'cal1', 'name' => 'Synthetic', 'readonly' => false]];
+            }
+
+            public function listEvents(string $calendarId, int $limit, int $offset, ?string $start = null, ?string $end = null): array
+            {
+                return [['id' => 'e1', 'calendar_id' => $calendarId, 'title' => 'Synthetic']];
+            }
+
+            public function searchEvents(string $query, ?string $calendarId, int $limit, int $offset, ?string $start = null, ?string $end = null): array
+            {
+                return [['id' => 'e1', 'calendar_id' => $calendarId ?? 'cal1', 'title' => $query]];
+            }
+
+            public function getEvent(string $calendarId, string $eventId): ?array
+            {
+                return ['id' => $eventId, 'calendar_id' => $calendarId, 'title' => 'Synthetic'];
+            }
+
+            public function createEvent(string $calendarId, array $data): ?array
+            {
+                return ['id' => 'e2', 'calendar_id' => $calendarId, 'title' => (string) ($data['title'] ?? '')];
+            }
+
+            public function updateEvent(string $calendarId, string $eventId, array $data): ?array
+            {
+                return ['id' => $eventId, 'calendar_id' => $calendarId, 'title' => (string) ($data['title'] ?? 'Synthetic')];
+            }
+
+            public function deleteEvent(string $calendarId, string $eventId): bool
+            {
+                return true;
+            }
+        };
+        $addressBooks = new class implements AddressBookBackend {
+            public function listBooks(): array
+            {
+                return [['id' => 'book1', 'name' => 'Synthetic', 'readonly' => false]];
+            }
+
+            public function listContacts(string $bookId, int $limit, int $offset): array
+            {
+                return [['id' => '9', 'name' => 'Synthetic', 'book_id' => $bookId]];
+            }
+
+            public function searchContacts(string $query, ?string $bookId, int $limit, int $offset): array
+            {
+                return [['id' => '9', 'name' => $query, 'book_id' => $bookId ?? 'book1']];
+            }
+        };
 
         $repo = new Repository(static fn (): \rcube_db => new \rcube_db());
         $activity = new Activity($repo);
@@ -166,6 +222,8 @@ final class ToolExecutorTest extends TestCase
             new DraftService($drafts, $policy, $config),
             new MutationService($mutations, $policy),
             new ContactService($contacts, $policy),
+            new CalendarService($calendar, $policy, $config),
+            new DirectoryService($addressBooks, $policy, $config),
             $repo,
             $activity
         );
@@ -174,6 +232,7 @@ final class ToolExecutorTest extends TestCase
             [
                 'mail.read', 'folders.read', 'mail.write', 'mail.send',
                 'folders.write', 'contacts.read', 'contacts.write',
+                'calendar.read', 'calendar.write', 'contacts.directory.read',
             ],
             ['INBOX', 'Trash'],
             ['Private']
@@ -208,9 +267,19 @@ final class ToolExecutorTest extends TestCase
             ['get_contact', ['contact_id' => '9']],
             ['save_contact', ['name' => 'Synthetic', 'email' => 'alice@example.test']],
             ['delete_contact', ['contact_id' => '9']],
+            ['list_calendars', []],
+            ['list_events', ['calendar_id' => 'cal1']],
+            ['search_events', ['query' => 'Synthetic']],
+            ['get_event', ['calendar_id' => 'cal1', 'event_id' => 'e1']],
+            ['create_event', ['calendar_id' => 'cal1', 'title' => 'Synthetic', 'start' => '2026-01-01T10:00:00Z', 'end' => '2026-01-01T11:00:00Z']],
+            ['update_event', ['calendar_id' => 'cal1', 'event_id' => 'e1', 'title' => 'Updated']],
+            ['delete_event', ['calendar_id' => 'cal1', 'event_id' => 'e1']],
+            ['list_address_books', []],
+            ['list_address_book_contacts', ['book_id' => 'book1']],
+            ['search_address_books', ['query' => 'Synthetic']],
         ];
 
-        self::assertCount(27, $calls);
+        self::assertCount(37, $calls);
         foreach ($calls as [$name, $args]) {
             $result = $executor->execute($name, $args, $ctx);
             self::assertIsArray($result, $name);
@@ -239,6 +308,8 @@ final class ToolExecutorTest extends TestCase
             new DraftService($drafts, $policy, $cappedConfig),
             new MutationService($mutations, $policy),
             new ContactService($contacts, $policy),
+            new CalendarService($calendar, $policy, $config),
+            new DirectoryService($addressBooks, $policy, $config),
             $repo,
             $activity
         );

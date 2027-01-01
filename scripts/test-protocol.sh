@@ -122,7 +122,7 @@ uvx --from mcp-testbench==0.4.0 mcp-testbench check \
     --url "${MCP_URL}" \
     --header "Authorization: Bearer ${TOKEN}"
 
-echo "== verify reviewed 27-tool baseline =="
+echo "== verify reviewed 37-tool baseline =="
 VPS_BASE="${VPS_BASE}" VPS_IMAP_PORT="${VPS_IMAP_PORT}" TOKEN="${TOKEN}" MCP_URL="${MCP_URL}" \
     python3 - <<'PY'
 import json, os, urllib.request
@@ -151,7 +151,7 @@ if actual != expected:
     print("added:", sorted(set(actual) - set(expected)), file=__import__("sys").stderr)
     print("removed:", sorted(set(expected) - set(actual)), file=__import__("sys").stderr)
     raise SystemExit(1)
-if len(actual) != 27:
+if len(actual) != 37:
     print(f"FAIL: expected 27 tools, got {len(actual)}", file=__import__("sys").stderr)
     raise SystemExit(1)
 print(f"OK: {len(actual)} tools match reviewed baseline")
