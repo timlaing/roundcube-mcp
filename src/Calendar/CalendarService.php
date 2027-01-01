@@ -281,19 +281,21 @@ final class CalendarService
             $clean['all_day'] = $data['all_day'];
         }
 
+        return $this->validEventData($clean, $create) ? $clean : null;
+    }
+
+    /**
+     * @param array<string, mixed> $clean
+     */
+    private function validEventData(array $clean, bool $create): bool
+    {
         if ($create) {
-            if (
-                ($clean['title'] ?? '') === ''
-                || !isset($clean['start'], $clean['end'])
-                || !$this->spanValid($clean['start'], $clean['end'])
-            ) {
-                return null;
-            }
-        } elseif ($clean === []) {
-            return null;
+            return ($clean['title'] ?? '') !== ''
+                && isset($clean['start'], $clean['end'])
+                && $this->spanValid($clean['start'], $clean['end']);
         }
 
-        return $clean;
+        return $clean !== [];
     }
 
     /**
