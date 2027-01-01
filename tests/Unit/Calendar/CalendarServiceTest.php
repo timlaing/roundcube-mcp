@@ -22,6 +22,7 @@ final class CalendarServiceTest extends TestCase
         self::assertSame([], $service->listEvents('cal1', ['mail.read'], []));
 
         $read = ['calendar.read'];
+        self::assertFalse($service->calendarAllowed('unknown', []));
         self::assertSame(['cal1', 'hidden'], array_column($service->listCalendars($read, []), 'id'));
         self::assertSame(['cal1'], array_column($service->listCalendars($read, ['hidden']), 'id'));
         self::assertCount(1, $service->listEvents('cal1', $read, []));

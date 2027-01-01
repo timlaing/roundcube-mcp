@@ -210,10 +210,21 @@ final class CalendarService
      */
     public function calendarAllowed(string $calendarId, array $hidden): bool
     {
-        return $this->idValid($calendarId)
-            && $calendarId !== self::VIRTUAL_BIRTHDAYS
-            && !in_array($calendarId, $hidden, true)
-            && !in_array($calendarId, $this->config->hiddenCalendars(), true);
+        if (
+            !$this->idValid($calendarId)
+            || $calendarId === self::VIRTUAL_BIRTHDAYS
+            || in_array($calendarId, $hidden, true)
+            || in_array($calendarId, $this->config->hiddenCalendars(), true)
+        ) {
+            return false;
+        }
+        foreach ($this->backend->listCalendars() as $calendar) {
+            if ((string) ($calendar['id'] ?? '') === $calendarId) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

@@ -230,7 +230,10 @@ final class NativeCalendarBackend implements CalendarBackend
         }
 
         $group = isset($row['group']) && is_string($row['group']) ? strtolower(trim($row['group'])) : '';
-        if ($group !== '' && !in_array($group, ['personal', 'default'], true)) {
+        if (
+            array_key_exists('active', $row) && !$row['active']
+            || $group !== '' && !in_array($group, ['personal', 'default'], true)
+        ) {
             return null;
         }
 

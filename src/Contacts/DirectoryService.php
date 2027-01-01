@@ -126,11 +126,22 @@ final class DirectoryService
      */
     public function bookAllowed(string $bookId, array $hidden): bool
     {
-        return $bookId !== ''
-            && strlen($bookId) <= 255
-            && preg_match('/[\x00-\x1F\x7F]/', $bookId) !== 1
-            && !in_array($bookId, $hidden, true)
-            && !in_array($bookId, $this->config->hiddenAddressBooks(), true);
+        if (
+            $bookId === ''
+            || strlen($bookId) > 255
+            || preg_match('/[\x00-\x1F\x7F]/', $bookId) === 1
+            || in_array($bookId, $hidden, true)
+            || in_array($bookId, $this->config->hiddenAddressBooks(), true)
+        ) {
+            return false;
+        }
+        foreach ($this->backend->listBooks() as $book) {
+            if ((string) ($book['id'] ?? '') === $bookId) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

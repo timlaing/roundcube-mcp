@@ -20,6 +20,7 @@ final class DirectoryServiceTest extends TestCase
         $read = ['contacts.directory.read'];
 
         self::assertSame([], $service->listBooks(['contacts.read'], []));
+        self::assertFalse($service->bookAllowed('unknown', []));
         self::assertSame(['book1', 'hidden'], array_column($service->listBooks($read, []), 'id'));
         self::assertSame(['book1'], array_column($service->listBooks($read, ['hidden']), 'id'));
         self::assertSame(['hidden'], array_column($service->listBooks($read, ['book1']), 'id'));
