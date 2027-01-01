@@ -23,26 +23,70 @@ final class NativeAddressBookBackend implements AddressBookBackend
     public function listContacts(string $bookId, int $limit, int $offset): array
     {
         $book = $this->book($bookId);
+        $rows = $this->fetchRecords($book, null);
 
-        return $this->collect($book->list_records(), $bookId, null, $limit, $offset);
-    }
-
-    public function searchContacts(string $query, ?string $bookId, int $limit, int $offset): array
-    {
-        $books = $bookId === null ? $this->sources() : [['id' => $bookId]];
-        $rows = [];
-        foreach ($books as $source) {
-            $id = (string) $source['id'];
-            $rows = array_merge($rows, $this->collect(
-                $this->book($id)->search('name', $query),
-                $id,
-                $query,
-                $limit,
-                $offset
-            ));
+        $normalized = [];
+        foreach ($rows as $row) {
+            $contact = $this->normalize($row, $bookId);
+            if ($contact !== null) {
+                $normalized[] = $contact;
+            }
         }
 
-        return array_slice($rows, 0, $limit);
+        return array_slice($normalized, $offset, $limit);
+    }
+
+    /**
+     * @param string|array<int, string>|null $bookId
+     * @return list<array<string, mixed>>
+     */
+    public function searchContacts(string $query, string|array|null $bookId, int $limit, int $offset): array
+    {
+        $books = [];
+        if (is_array($bookId)) {
+            $books = $bookId;
+        } elseif (is_string($bookId) && $bookId !== '') {
+            $books = [$bookId];
+        } else {
+            foreach ($this->sources() as $source) {
+                $books[] = (string) $source['id'];
+            }
+        }
+
+        $combined = [];
+        $remainingOffset = max(0, $offset);
+        $remainingLimit = max(1, $limit);
+        foreach ($books as $id) {
+            if (!$this->bookKnown($id)) {
+                continue;
+            }
+            $book = $this->book($id);
+            $rows = $this->fetchRecords($book, $query);
+            $matches = [];
+            foreach ($rows as $row) {
+                $contact = $this->normalize($row, $id);
+                if ($contact !== null && $this->matches($contact, $query)) {
+                    $matches[] = $contact;
+                }
+            }
+
+            if ($remainingOffset >= count($matches)) {
+                $remainingOffset -= count($matches);
+                continue;
+            }
+            $slice = array_slice($matches, $remainingOffset);
+            $remainingOffset = 0;
+            if (count($slice) > $remainingLimit) {
+                $slice = array_slice($slice, 0, $remainingLimit);
+            }
+            $combined = array_merge($combined, $slice);
+            $remainingLimit -= count($slice);
+            if ($remainingLimit <= 0) {
+                break;
+            }
+        }
+
+        return array_slice($combined, 0, $limit);
     }
 
     /**
@@ -62,9 +106,13 @@ final class NativeAddressBookBackend implements AddressBookBackend
                 continue;
             }
             $id = array_key_exists('id', $source) ? (string) $source['id'] : (string) $key;
-            // System sources such as collected recipients/senders are excluded
-            // to avoid exposing other people's addresses.
-            if ($id === '' || str_starts_with($id, '-') || $id === 'sql') {
+            // Exclude Roundcube's built-in personal and collected-address sources.
+            if (
+                $id === ''
+                || str_starts_with($id, '-')
+                || $id === 'sql'
+                || in_array($id, ['0', '1', '2'], true)
+            ) {
                 continue;
             }
             $name = isset($source['name']) && is_string($source['name']) ? trim(strip_tags($source['name'])) : '';
@@ -76,6 +124,17 @@ final class NativeAddressBookBackend implements AddressBookBackend
         }
 
         return $out;
+    }
+
+    private function bookKnown(string $id): bool
+    {
+        foreach ($this->sources() as $source) {
+            if ((string) $source['id'] === $id) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function book(string $bookId): \rcube_addressbook
@@ -96,26 +155,57 @@ final class NativeAddressBookBackend implements AddressBookBackend
     /**
      * @return list<array<string, mixed>>
      */
-    private function collect(
-        \rcube_addressbook_results|\rcube_result_set $result,
-        string $bookId,
-        ?string $query,
-        int $limit,
-        int $offset
-    ): array {
+    private function fetchRecords(\rcube_addressbook $book, ?string $query): array
+    {
+        $rows = [];
+        if (method_exists($book, 'set_pagesize') && method_exists($book, 'set_page')) {
+            $pageSize = 100;
+            $book->set_pagesize($pageSize);
+            $page = 1;
+            while (true) {
+                $book->set_page($page);
+                $result = $query === null
+                    ? $book->list_records()
+                    : $book->search(['name', 'email'], $query);
+                $pageRows = $this->drain($result);
+                if ($pageRows === []) {
+                    break;
+                }
+                $rows = array_merge($rows, $pageRows);
+                if (count($pageRows) < $pageSize) {
+                    break;
+                }
+                $page++;
+                if (count($rows) >= 10000) {
+                    break;
+                }
+            }
+
+            return $rows;
+        }
+
+        $result = $query === null
+            ? $book->list_records()
+            : $book->search(['name', 'email'], $query);
+
+        return $this->drain($result);
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function drain(\rcube_addressbook_results|\rcube_result_set $result): array
+    {
         $rows = [];
         while (true) {
             $row = $result->next();
             if (!is_array($row)) {
                 break;
             }
-            $contact = $this->normalize($row, $bookId);
-            if ($contact !== null && ($query === null || $this->matches($contact, $query))) {
-                $rows[] = $contact;
-            }
+            $rows[] = $row;
         }
 
-        return array_slice($rows, $offset, $limit);
+        return $rows;
     }
 
     /**

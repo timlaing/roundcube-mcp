@@ -152,7 +152,7 @@ if actual != expected:
     print("removed:", sorted(set(expected) - set(actual)), file=__import__("sys").stderr)
     raise SystemExit(1)
 if len(actual) != 37:
-    print(f"FAIL: expected 27 tools, got {len(actual)}", file=__import__("sys").stderr)
+    print(f"FAIL: expected 37 tools, got {len(actual)}", file=__import__("sys").stderr)
     raise SystemExit(1)
 print(f"OK: {len(actual)} tools match reviewed baseline")
 PY

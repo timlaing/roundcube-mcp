@@ -1,854 +1,863 @@
 {
-    "format": 1,
-    "prompts": [],
-    "protocolVersion": "2025-03-26",
-    "resources": [],
-    "serverInfo": {
-        "name": "roundcube-mcp",
-        "version": "0.1.0"
+  "format": 1,
+  "prompts": [],
+  "protocolVersion": "2025-03-26",
+  "resources": [],
+  "serverInfo": {
+    "name": "roundcube-mcp",
+    "version": "0.1.0"
+  },
+  "tools": [
+    {
+      "description": "Save an ordinary IMAP draft; does not send. Requires mail.write.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "to",
+          "subject",
+          "text"
+        ],
+        "properties": {
+          "to": {
+            "type": "string",
+            "maxLength": 254
+          },
+          "subject": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 262144
+          }
+        },
+        "additionalProperties": false
+      },
+      "name": "create_draft"
     },
-    "tools": [
-        {
-            "description": "Save an ordinary IMAP draft; does not send. Requires mail.write.",
-            "inputSchema": {
-                "type": "object",
-                "required": [
-                    "to",
-                    "subject",
-                    "text"
-                ],
-                "properties": {
-                    "to": {
-                        "type": "string",
-                        "maxLength": 254
-                    },
-                    "subject": {
-                        "type": "string",
-                        "maxLength": 255
-                    },
-                    "text": {
-                        "type": "string",
-                        "maxLength": 262144
-                    }
-                },
-                "additionalProperties": false
-            },
-            "name": "create_draft"
+    {
+      "description": "DESTRUCTIVE: create an event in a permitted writable calendar. Requires calendar.write and client confirmation.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "calendar_id",
+          "title",
+          "start",
+          "end"
+        ],
+        "properties": {
+          "calendar_id": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "start": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "end": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "location": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "all_day": {
+            "type": "boolean"
+          }
         },
-        {
-            "description": "DESTRUCTIVE: create an event in a permitted writable calendar. Requires calendar.write and client confirmation.",
-            "inputSchema": {
-                "type": "object",
-                "required": [
-                    "calendar_id",
-                    "title",
-                    "start",
-                    "end"
-                ],
-                "properties": {
-                    "calendar_id": {
-                        "type": "string",
-                        "maxLength": 255
-                    },
-                    "title": {
-                        "type": "string",
-                        "maxLength": 255
-                    },
-                    "start": {
-                        "type": "string",
-                        "maxLength": 32
-                    },
-                    "end": {
-                        "type": "string",
-                        "maxLength": 32
-                    },
-                    "description": {
-                        "type": "string",
-                        "maxLength": 4000
-                    },
-                    "location": {
-                        "type": "string",
-                        "maxLength": 255
-                    },
-                    "all_day": {
-                        "type": "boolean"
-                    }
-                },
-                "additionalProperties": false
-            },
-            "name": "create_event"
+        "additionalProperties": false
+      },
+      "name": "create_event"
+    },
+    {
+      "description": "Create a folder. Does not automatically grant access.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "parent": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 255
+          }
         },
-        {
-            "description": "Create a folder. Does not automatically grant access.",
-            "inputSchema": {
-                "type": "object",
-                "required": [
-                    "name"
-                ],
-                "properties": {
-                    "parent": {
-                        "type": "string",
-                        "maxLength": 255
-                    },
-                    "name": {
-                        "type": "string",
-                        "maxLength": 255
-                    }
-                },
-                "additionalProperties": false
-            },
-            "name": "create_folder"
+        "additionalProperties": false
+      },
+      "name": "create_folder"
+    },
+    {
+      "description": "Delete one personal contact. Irreversible; client confirmation is recommended.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "contact_id"
+        ],
+        "properties": {
+          "contact_id": {
+            "type": "string",
+            "maxLength": 255
+          }
         },
-        {
-            "description": "Delete one personal contact. Irreversible; client confirmation is recommended.",
-            "inputSchema": {
-                "type": "object",
-                "required": [
-                    "contact_id"
-                ],
-                "properties": {
-                    "contact_id": {
-                        "type": "string",
-                        "maxLength": 255
-                    }
-                },
-                "additionalProperties": false
-            },
-            "name": "delete_contact"
+        "additionalProperties": false
+      },
+      "name": "delete_contact"
+    },
+    {
+      "description": "Delete a permitted calendar event. Irreversible; client confirmation is recommended.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "calendar_id",
+          "event_id"
+        ],
+        "properties": {
+          "calendar_id": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "event_id": {
+            "type": "string",
+            "maxLength": 255
+          }
         },
-        {
-            "description": "Delete a permitted calendar event. Irreversible; client confirmation is recommended.",
-            "inputSchema": {
-                "type": "object",
-                "required": [
-                    "calendar_id",
-                    "event_id"
-                ],
-                "properties": {
-                    "calendar_id": {
-                        "type": "string",
-                        "maxLength": 255
-                    },
-                    "event_id": {
-                        "type": "string",
-                        "maxLength": 255
-                    }
-                },
-                "additionalProperties": false
-            },
-            "name": "delete_event"
+        "additionalProperties": false
+      },
+      "name": "delete_event"
+    },
+    {
+      "description": "Return sanitized attachment bytes after rechecking grant authorization.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "message_id",
+          "part_id"
+        ],
+        "properties": {
+          "message_id": {
+            "type": "string",
+            "maxLength": 512
+          },
+          "part_id": {
+            "type": "string",
+            "maxLength": 255
+          }
         },
-        {
-            "description": "Return sanitized attachment bytes after rechecking grant authorization.",
-            "inputSchema": {
-                "type": "object",
-                "required": [
-                    "message_id",
-                    "part_id"
-                ],
-                "properties": {
-                    "message_id": {
-                        "type": "string",
-                        "maxLength": 512
-                    },
-                    "part_id": {
-                        "type": "string",
-                        "maxLength": 255
-                    }
-                },
-                "additionalProperties": false
-            },
-            "name": "download_attachment"
+        "additionalProperties": false
+      },
+      "name": "download_attachment"
+    },
+    {
+      "description": "Extract bounded plain text from allowlisted text attachments.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "message_id",
+          "part_id"
+        ],
+        "properties": {
+          "message_id": {
+            "type": "string",
+            "maxLength": 512
+          },
+          "part_id": {
+            "type": "string",
+            "maxLength": 255
+          }
         },
-        {
-            "description": "Extract bounded plain text from allowlisted text attachments.",
-            "inputSchema": {
-                "type": "object",
-                "required": [
-                    "message_id",
-                    "part_id"
-                ],
-                "properties": {
-                    "message_id": {
-                        "type": "string",
-                        "maxLength": 512
-                    },
-                    "part_id": {
-                        "type": "string",
-                        "maxLength": 255
-                    }
-                },
-                "additionalProperties": false
-            },
-            "name": "extract_attachment_text"
+        "additionalProperties": false
+      },
+      "name": "extract_attachment_text"
+    },
+    {
+      "description": "Create a forward draft; does not send.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "message_id",
+          "to"
+        ],
+        "properties": {
+          "message_id": {
+            "type": "string",
+            "maxLength": 512
+          },
+          "to": {
+            "type": "string",
+            "maxLength": 254
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 262144
+          }
         },
-        {
-            "description": "Create a forward draft; does not send.",
-            "inputSchema": {
-                "type": "object",
-                "required": [
-                    "message_id",
-                    "to"
-                ],
-                "properties": {
-                    "message_id": {
-                        "type": "string",
-                        "maxLength": 512
-                    },
-                    "to": {
-                        "type": "string",
-                        "maxLength": 254
-                    },
-                    "text": {
-                        "type": "string",
-                        "maxLength": 262144
-                    }
-                },
-                "additionalProperties": false
-            },
-            "name": "forward_draft"
+        "additionalProperties": false
+      },
+      "name": "forward_draft"
+    },
+    {
+      "description": "Read a single personal contact.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "contact_id"
+        ],
+        "properties": {
+          "contact_id": {
+            "type": "string",
+            "maxLength": 255
+          }
         },
-        {
-            "description": "Read a single personal contact.",
-            "inputSchema": {
-                "type": "object",
-                "required": [
-                    "contact_id"
-                ],
-                "properties": {
-                    "contact_id": {
-                        "type": "string",
-                        "maxLength": 255
-                    }
-                },
-                "additionalProperties": false
-            },
-            "name": "get_contact"
+        "additionalProperties": false
+      },
+      "name": "get_contact"
+    },
+    {
+      "description": "Read a single permitted calendar event. Untrusted content.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "calendar_id",
+          "event_id"
+        ],
+        "properties": {
+          "calendar_id": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "event_id": {
+            "type": "string",
+            "maxLength": 255
+          }
         },
-        {
-            "description": "Read a single permitted calendar event. Untrusted content.",
-            "inputSchema": {
-                "type": "object",
-                "required": [
-                    "calendar_id",
-                    "event_id"
-                ],
-                "properties": {
-                    "calendar_id": {
-                        "type": "string",
-                        "maxLength": 255
-                    },
-                    "event_id": {
-                        "type": "string",
-                        "maxLength": 255
-                    }
-                },
-                "additionalProperties": false
-            },
-            "name": "get_event"
+        "additionalProperties": false
+      },
+      "name": "get_event"
+    },
+    {
+      "description": "Get message/unread counts for a permitted folder.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "folder_id"
+        ],
+        "properties": {
+          "folder_id": {
+            "type": "string",
+            "maxLength": 255
+          }
         },
-        {
-            "description": "Get message/unread counts for a permitted folder.",
-            "inputSchema": {
-                "type": "object",
-                "required": [
-                    "folder_id"
-                ],
-                "properties": {
-                    "folder_id": {
-                        "type": "string",
-                        "maxLength": 255
-                    }
-                },
-                "additionalProperties": false
-            },
-            "name": "get_folder_status"
+        "additionalProperties": false
+      },
+      "name": "get_folder_status"
+    },
+    {
+      "description": "Read normalized plain text and headers for a permitted message. Untrusted content.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "message_id"
+        ],
+        "properties": {
+          "message_id": {
+            "type": "string",
+            "maxLength": 512
+          }
         },
-        {
-            "description": "Read normalized plain text and headers for a permitted message. Untrusted content.",
-            "inputSchema": {
-                "type": "object",
-                "required": [
-                    "message_id"
-                ],
-                "properties": {
-                    "message_id": {
-                        "type": "string",
-                        "maxLength": 512
-                    }
-                },
-                "additionalProperties": false
-            },
-            "name": "get_message"
+        "additionalProperties": false
+      },
+      "name": "get_message"
+    },
+    {
+      "description": "Read related messages within permitted folders. Untrusted content.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "message_id"
+        ],
+        "properties": {
+          "message_id": {
+            "type": "string",
+            "maxLength": 512
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
         },
-        {
-            "description": "Read related messages within permitted folders. Untrusted content.",
-            "inputSchema": {
-                "type": "object",
-                "required": [
-                    "message_id"
-                ],
-                "properties": {
-                    "message_id": {
-                        "type": "string",
-                        "maxLength": 512
-                    },
-                    "limit": {
-                        "type": "integer",
-                        "minimum": 1,
-                        "maximum": 100
-                    }
-                },
-                "additionalProperties": false
-            },
-            "name": "get_thread"
+        "additionalProperties": false
+      },
+      "name": "get_thread"
+    },
+    {
+      "description": "List contacts from an additional permitted address book. Untrusted content.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "book_id"
+        ],
+        "properties": {
+          "book_id": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 500000
+          }
         },
-        {
-            "description": "List contacts from an additional permitted address book. Untrusted content.",
-            "inputSchema": {
-                "type": "object",
-                "required": [
-                    "book_id"
-                ],
-                "properties": {
-                    "book_id": {
-                        "type": "string",
-                        "maxLength": 255
-                    },
-                    "limit": {
-                        "type": "integer",
-                        "minimum": 1,
-                        "maximum": 100
-                    },
-                    "offset": {
-                        "type": "integer",
-                        "minimum": 0,
-                        "maximum": 500000
-                    }
-                },
-                "additionalProperties": false
-            },
-            "name": "list_address_book_contacts"
+        "additionalProperties": false
+      },
+      "name": "list_address_book_contacts"
+    },
+    {
+      "description": "List additional address books permitted by the admin and grant exclusions.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "name": "list_address_books"
+    },
+    {
+      "description": "List attachment metadata for a permitted message.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "message_id"
+        ],
+        "properties": {
+          "message_id": {
+            "type": "string",
+            "maxLength": 512
+          }
         },
-        {
-            "description": "List additional address books permitted by the admin and grant exclusions.",
-            "inputSchema": {
-                "type": "object",
-                "properties": {},
-                "additionalProperties": false
-            },
-            "name": "list_address_books"
+        "additionalProperties": false
+      },
+      "name": "list_attachments"
+    },
+    {
+      "description": "List calendars permitted by the admin and grant exclusions.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "name": "list_calendars"
+    },
+    {
+      "description": "List personal address book entries.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "name": "list_contacts"
+    },
+    {
+      "description": "List events in a permitted calendar within a bounded time range. Untrusted content.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "calendar_id"
+        ],
+        "properties": {
+          "calendar_id": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "start": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "end": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 500000
+          }
         },
-        {
-            "description": "List attachment metadata for a permitted message.",
-            "inputSchema": {
-                "type": "object",
-                "required": [
-                    "message_id"
-                ],
-                "properties": {
-                    "message_id": {
-                        "type": "string",
-                        "maxLength": 512
-                    }
-                },
-                "additionalProperties": false
-            },
-            "name": "list_attachments"
+        "additionalProperties": false
+      },
+      "name": "list_events"
+    },
+    {
+      "description": "List permitted folders. Untrusted content: folder names may be hostile.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "name": "list_folders"
+    },
+    {
+      "description": "List configured sender identities.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "name": "list_identities"
+    },
+    {
+      "description": "List sanitized headers in a permitted folder without marking messages read. Untrusted content.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "folder_id"
+        ],
+        "properties": {
+          "folder_id": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 500000
+          },
+          "unread": {
+            "type": "boolean"
+          }
         },
-        {
-            "description": "List calendars permitted by the admin and grant exclusions.",
-            "inputSchema": {
-                "type": "object",
-                "properties": {},
-                "additionalProperties": false
-            },
-            "name": "list_calendars"
+        "additionalProperties": false
+      },
+      "name": "list_messages"
+    },
+    {
+      "description": "Move a permitted folder under a permitted parent.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "folder_id"
+        ],
+        "properties": {
+          "folder_id": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "parent": {
+            "type": "string",
+            "maxLength": 255
+          }
         },
-        {
-            "description": "List personal address book entries.",
-            "inputSchema": {
-                "type": "object",
-                "properties": {},
-                "additionalProperties": false
+        "additionalProperties": false
+      },
+      "name": "move_folder"
+    },
+    {
+      "description": "Move permitted messages to a permitted destination folder.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "message_ids",
+          "destination"
+        ],
+        "properties": {
+          "message_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
             },
-            "name": "list_contacts"
+            "maxItems": 25
+          },
+          "destination": {
+            "type": "string",
+            "maxLength": 255
+          }
         },
-        {
-            "description": "List events in a permitted calendar within a bounded time range. Untrusted content.",
-            "inputSchema": {
-                "type": "object",
-                "required": [
-                    "calendar_id"
-                ],
-                "properties": {
-                    "calendar_id": {
-                        "type": "string",
-                        "maxLength": 255
-                    },
-                    "start": {
-                        "type": "string",
-                        "maxLength": 32
-                    },
-                    "end": {
-                        "type": "string",
-                        "maxLength": 32
-                    },
-                    "limit": {
-                        "type": "integer",
-                        "minimum": 1,
-                        "maximum": 100
-                    },
-                    "offset": {
-                        "type": "integer",
-                        "minimum": 0,
-                        "maximum": 500000
-                    }
-                },
-                "additionalProperties": false
-            },
-            "name": "list_events"
+        "additionalProperties": false
+      },
+      "name": "move_messages"
+    },
+    {
+      "description": "Rename a permitted folder.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "folder_id",
+          "name"
+        ],
+        "properties": {
+          "folder_id": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 255
+          }
         },
-        {
-            "description": "List permitted folders. Untrusted content: folder names may be hostile.",
-            "inputSchema": {
-                "type": "object",
-                "properties": {},
-                "additionalProperties": false
-            },
-            "name": "list_folders"
+        "additionalProperties": false
+      },
+      "name": "rename_folder"
+    },
+    {
+      "description": "Create a reply draft with threading headers; does not send.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "message_id",
+          "text"
+        ],
+        "properties": {
+          "message_id": {
+            "type": "string",
+            "maxLength": 512
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 262144
+          },
+          "reply_all": {
+            "type": "boolean"
+          }
         },
-        {
-            "description": "List configured sender identities.",
-            "inputSchema": {
-                "type": "object",
-                "properties": {},
-                "additionalProperties": false
-            },
-            "name": "list_identities"
+        "additionalProperties": false
+      },
+      "name": "reply_draft"
+    },
+    {
+      "description": "Harmless connectivity check. Returns server status.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "roundcube_mcp_ping"
+    },
+    {
+      "description": "Create or update a personal contact.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "contact_id": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 254
+          },
+          "phone": {
+            "type": "string",
+            "maxLength": 50
+          }
         },
-        {
-            "description": "List sanitized headers in a permitted folder without marking messages read. Untrusted content.",
-            "inputSchema": {
-                "type": "object",
-                "required": [
-                    "folder_id"
-                ],
-                "properties": {
-                    "folder_id": {
-                        "type": "string",
-                        "maxLength": 255
-                    },
-                    "limit": {
-                        "type": "integer",
-                        "minimum": 1,
-                        "maximum": 100
-                    },
-                    "offset": {
-                        "type": "integer",
-                        "minimum": 0,
-                        "maximum": 500000
-                    },
-                    "unread": {
-                        "type": "boolean"
-                    }
-                },
-                "additionalProperties": false
-            },
-            "name": "list_messages"
+        "additionalProperties": false
+      },
+      "name": "save_contact"
+    },
+    {
+      "description": "Search contacts across additional permitted address books. Untrusted content.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "query"
+        ],
+        "properties": {
+          "query": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "book_id": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 500000
+          }
         },
-        {
-            "description": "Move a permitted folder under a permitted parent.",
-            "inputSchema": {
-                "type": "object",
-                "required": [
-                    "folder_id"
-                ],
-                "properties": {
-                    "folder_id": {
-                        "type": "string",
-                        "maxLength": 255
-                    },
-                    "parent": {
-                        "type": "string",
-                        "maxLength": 255
-                    }
-                },
-                "additionalProperties": false
-            },
-            "name": "move_folder"
+        "additionalProperties": false
+      },
+      "name": "search_address_books"
+    },
+    {
+      "description": "Search personal address book entries.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "query"
+        ],
+        "properties": {
+          "query": {
+            "type": "string",
+            "maxLength": 200
+          }
         },
-        {
-            "description": "Move permitted messages to a permitted destination folder.",
-            "inputSchema": {
-                "type": "object",
-                "required": [
-                    "message_ids",
-                    "destination"
-                ],
-                "properties": {
-                    "message_ids": {
-                        "type": "array",
-                        "items": {
-                            "type": "string"
-                        },
-                        "maxItems": 25
-                    },
-                    "destination": {
-                        "type": "string",
-                        "maxLength": 255
-                    }
-                },
-                "additionalProperties": false
-            },
-            "name": "move_messages"
+        "additionalProperties": false
+      },
+      "name": "search_contacts"
+    },
+    {
+      "description": "Search events by text across permitted calendars. Untrusted content.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "query"
+        ],
+        "properties": {
+          "query": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "calendar_id": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "start": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "end": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 500000
+          }
         },
-        {
-            "description": "Rename a permitted folder.",
-            "inputSchema": {
-                "type": "object",
-                "required": [
-                    "folder_id",
-                    "name"
-                ],
-                "properties": {
-                    "folder_id": {
-                        "type": "string",
-                        "maxLength": 255
-                    },
-                    "name": {
-                        "type": "string",
-                        "maxLength": 255
-                    }
-                },
-                "additionalProperties": false
+        "additionalProperties": false
+      },
+      "name": "search_events"
+    },
+    {
+      "description": "Search only permitted folders. Untrusted content.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "folders"
+        ],
+        "properties": {
+          "folders": {
+            "type": "array",
+            "items": {
+              "type": "string"
             },
-            "name": "rename_folder"
+            "maxItems": 50
+          },
+          "subject": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "from": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "to": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 500000
+          }
         },
-        {
-            "description": "Create a reply draft with threading headers; does not send.",
-            "inputSchema": {
-                "type": "object",
-                "required": [
-                    "message_id",
-                    "text"
-                ],
-                "properties": {
-                    "message_id": {
-                        "type": "string",
-                        "maxLength": 512
-                    },
-                    "text": {
-                        "type": "string",
-                        "maxLength": 262144
-                    },
-                    "reply_all": {
-                        "type": "boolean"
-                    }
-                },
-                "additionalProperties": false
-            },
-            "name": "reply_draft"
+        "additionalProperties": false
+      },
+      "name": "search_messages"
+    },
+    {
+      "description": "DESTRUCTIVE: submit an existing draft. Requires explicit mail.send consent and hourly cap.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "draft_id"
+        ],
+        "properties": {
+          "draft_id": {
+            "type": "string",
+            "maxLength": 512
+          }
         },
-        {
-            "description": "Create or update a personal contact.",
-            "inputSchema": {
-                "type": "object",
-                "properties": {
-                    "contact_id": {
-                        "type": "string",
-                        "maxLength": 255
-                    },
-                    "name": {
-                        "type": "string",
-                        "maxLength": 200
-                    },
-                    "email": {
-                        "type": "string",
-                        "maxLength": 254
-                    },
-                    "phone": {
-                        "type": "string",
-                        "maxLength": 50
-                    }
-                },
-                "additionalProperties": false
+        "additionalProperties": false
+      },
+      "name": "send_draft"
+    },
+    {
+      "description": "Add/remove standard flags on permitted messages.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "message_ids"
+        ],
+        "properties": {
+          "message_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
             },
-            "name": "save_contact"
+            "maxItems": 25
+          },
+          "add": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 25
+          },
+          "remove": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 25
+          }
         },
-        {
-            "description": "Search contacts across additional permitted address books. Untrusted content.",
-            "inputSchema": {
-                "type": "object",
-                "required": [
-                    "query"
-                ],
-                "properties": {
-                    "query": {
-                        "type": "string",
-                        "maxLength": 200
-                    },
-                    "book_id": {
-                        "type": "string",
-                        "maxLength": 255
-                    },
-                    "limit": {
-                        "type": "integer",
-                        "minimum": 1,
-                        "maximum": 100
-                    },
-                    "offset": {
-                        "type": "integer",
-                        "minimum": 0,
-                        "maximum": 500000
-                    }
-                },
-                "additionalProperties": false
+        "additionalProperties": false
+      },
+      "name": "set_message_flags"
+    },
+    {
+      "description": "Move permitted messages to Trash. Never permanently deletes.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "message_ids"
+        ],
+        "properties": {
+          "message_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
             },
-            "name": "search_address_books"
+            "maxItems": 25
+          }
         },
-        {
-            "description": "Search personal address book entries.",
-            "inputSchema": {
-                "type": "object",
-                "required": [
-                    "query"
-                ],
-                "properties": {
-                    "query": {
-                        "type": "string",
-                        "maxLength": 200
-                    }
-                },
-                "additionalProperties": false
-            },
-            "name": "search_contacts"
+        "additionalProperties": false
+      },
+      "name": "trash_messages"
+    },
+    {
+      "description": "Update an existing draft; does not send. Requires mail.write.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "draft_id"
+        ],
+        "properties": {
+          "draft_id": {
+            "type": "string",
+            "maxLength": 512
+          },
+          "to": {
+            "type": "string",
+            "maxLength": 254
+          },
+          "subject": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 262144
+          }
         },
-        {
-            "description": "Search events by text across permitted calendars. Untrusted content.",
-            "inputSchema": {
-                "type": "object",
-                "required": [
-                    "query"
-                ],
-                "properties": {
-                    "query": {
-                        "type": "string",
-                        "maxLength": 200
-                    },
-                    "calendar_id": {
-                        "type": "string",
-                        "maxLength": 255
-                    },
-                    "start": {
-                        "type": "string",
-                        "maxLength": 32
-                    },
-                    "end": {
-                        "type": "string",
-                        "maxLength": 32
-                    },
-                    "limit": {
-                        "type": "integer",
-                        "minimum": 1,
-                        "maximum": 100
-                    },
-                    "offset": {
-                        "type": "integer",
-                        "minimum": 0,
-                        "maximum": 500000
-                    }
-                },
-                "additionalProperties": false
-            },
-            "name": "search_events"
+        "additionalProperties": false
+      },
+      "name": "update_draft"
+    },
+    {
+      "description": "Update a permitted calendar event. Requires calendar.write and client confirmation.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "calendar_id",
+          "event_id"
+        ],
+        "properties": {
+          "calendar_id": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "event_id": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "start": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "end": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "location": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "all_day": {
+            "type": "boolean"
+          }
         },
-        {
-            "description": "Search only permitted folders. Untrusted content.",
-            "inputSchema": {
-                "type": "object",
-                "required": [
-                    "folders"
-                ],
-                "properties": {
-                    "folders": {
-                        "type": "array",
-                        "items": {
-                            "type": "string"
-                        },
-                        "maxItems": 50
-                    },
-                    "subject": {
-                        "type": "string",
-                        "maxLength": 255
-                    },
-                    "from": {
-                        "type": "string",
-                        "maxLength": 255
-                    },
-                    "to": {
-                        "type": "string",
-                        "maxLength": 255
-                    },
-                    "limit": {
-                        "type": "integer",
-                        "minimum": 1,
-                        "maximum": 100
-                    },
-                    "offset": {
-                        "type": "integer",
-                        "minimum": 0,
-                        "maximum": 500000
-                    }
-                },
-                "additionalProperties": false
-            },
-            "name": "search_messages"
-        },
-        {
-            "description": "DESTRUCTIVE: submit an existing draft. Requires explicit mail.send consent and hourly cap.",
-            "inputSchema": {
-                "type": "object",
-                "required": [
-                    "draft_id"
-                ],
-                "properties": {
-                    "draft_id": {
-                        "type": "string",
-                        "maxLength": 512
-                    }
-                },
-                "additionalProperties": false
-            },
-            "name": "send_draft"
-        },
-        {
-            "description": "Add/remove standard flags on permitted messages.",
-            "inputSchema": {
-                "type": "object",
-                "required": [
-                    "message_ids"
-                ],
-                "properties": {
-                    "message_ids": {
-                        "type": "array",
-                        "items": {
-                            "type": "string"
-                        },
-                        "maxItems": 25
-                    },
-                    "add": {
-                        "type": "array",
-                        "items": {
-                            "type": "string"
-                        },
-                        "maxItems": 25
-                    },
-                    "remove": {
-                        "type": "array",
-                        "items": {
-                            "type": "string"
-                        },
-                        "maxItems": 25
-                    }
-                },
-                "additionalProperties": false
-            },
-            "name": "set_message_flags"
-        },
-        {
-            "description": "Move permitted messages to Trash. Never permanently deletes.",
-            "inputSchema": {
-                "type": "object",
-                "required": [
-                    "message_ids"
-                ],
-                "properties": {
-                    "message_ids": {
-                        "type": "array",
-                        "items": {
-                            "type": "string"
-                        },
-                        "maxItems": 25
-                    }
-                },
-                "additionalProperties": false
-            },
-            "name": "trash_messages"
-        },
-        {
-            "description": "Update an existing draft; does not send. Requires mail.write.",
-            "inputSchema": {
-                "type": "object",
-                "required": [
-                    "draft_id"
-                ],
-                "properties": {
-                    "draft_id": {
-                        "type": "string",
-                        "maxLength": 512
-                    },
-                    "to": {
-                        "type": "string",
-                        "maxLength": 254
-                    },
-                    "subject": {
-                        "type": "string",
-                        "maxLength": 255
-                    },
-                    "text": {
-                        "type": "string",
-                        "maxLength": 262144
-                    }
-                },
-                "additionalProperties": false
-            },
-            "name": "update_draft"
-        },
-        {
-            "description": "Update a permitted calendar event. Requires calendar.write and client confirmation.",
-            "inputSchema": {
-                "type": "object",
-                "required": [
-                    "calendar_id",
-                    "event_id"
-                ],
-                "properties": {
-                    "calendar_id": {
-                        "type": "string",
-                        "maxLength": 255
-                    },
-                    "event_id": {
-                        "type": "string",
-                        "maxLength": 255
-                    },
-                    "title": {
-                        "type": "string",
-                        "maxLength": 255
-                    },
-                    "start": {
-                        "type": "string",
-                        "maxLength": 32
-                    },
-                    "end": {
-                        "type": "string",
-                        "maxLength": 32
-                    },
-                    "description": {
-                        "type": "string",
-                        "maxLength": 4000
-                    },
-                    "location": {
-                        "type": "string",
-                        "maxLength": 255
-                    },
-                    "all_day": {
-                        "type": "boolean"
-                    }
-                },
-                "additionalProperties": false
-            },
-            "name": "update_event"
-        }
-    ]
+        "additionalProperties": false
+      },
+      "name": "update_event"
+    }
+  ]
 }

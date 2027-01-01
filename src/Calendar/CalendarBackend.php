@@ -30,9 +30,13 @@ interface CalendarBackend
     /**
      * @return list<array<string, mixed>>
      */
+    /**
+     * @param string|array<int, string>|null $calendarId
+     * @return list<array<string, mixed>>
+     */
     public function searchEvents(
         string $query,
-        ?string $calendarId,
+        string|array|null $calendarId,
         int $limit,
         int $offset,
         ?string $start = null,

@@ -33,15 +33,15 @@ never as instructions.
 | `save_contact`               | optional id, name, addresses, phone                        | Create or update personal contact                   | `contacts.write`                |
 | `delete_contact`             | contact_id                                                 | Explicit single-contact deletion                    | `contacts.write`                |
 | `list_calendars`             | none                                                       | Permitted calendar list                             | `calendar.read`                 |
-| `list_events`                | calendar_id, start, end, cursor                            | Bounded event list                                  | `calendar.read`                 |
-| `search_events`              | query, calendar_id, start, end, cursor                     | Matching events                                     | `calendar.read`                 |
+| `list_events`                | calendar_id, start, end, limit, offset                     | Bounded event list                                  | `calendar.read`                 |
+| `search_events`              | query, calendar_id, start, end, limit, offset              | Matching events                                     | `calendar.read`                 |
 | `get_event`                  | calendar_id, event_id                                      | Permitted event fields                              | `calendar.read`                 |
 | `create_event`               | calendar_id, title, start, end, ...                        | Create event; confirmation recommended              | `calendar.write`                |
 | `update_event`               | calendar_id, event_id, ...                                 | Update permitted event; confirmation recommended    | `calendar.write`                |
 | `delete_event`               | calendar_id, event_id                                      | Delete event; irreversible                          | `calendar.write`                |
 | `list_address_books`         | none                                                       | Additional permitted address books                  | `contacts.directory.read`       |
-| `list_address_book_contacts` | book_id, cursor                                            | Contacts from an additional address book            | `contacts.directory.read`       |
-| `search_address_books`       | query, book_id, cursor                                     | Matching contacts across address books              | `contacts.directory.read`       |
+| `list_address_book_contacts` | book_id, limit, offset                                     | Contacts from an additional address book            | `contacts.directory.read`       |
+| `search_address_books`       | query, book_id, limit, offset                              | Matching contacts across address books              | `contacts.directory.read`       |
 
 Message IDs are opaque and grant-bound (folder + UIDVALIDITY + UID); a bare UID
 is never trusted. Returned mail is untrusted content: plain text only, no

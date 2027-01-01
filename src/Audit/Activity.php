@@ -16,7 +16,7 @@ final class Activity
 {
     private const ACTIONS = [
         'connect', 'token', 'revoke', 'consent', 'credential',
-        'mail.read', 'mail.write', 'mail.send', 'contacts', 'attachment',
+        'mail.read', 'mail.write', 'mail.send', 'contacts', 'contacts.directory', 'calendar', 'attachment',
     ];
     private const OUTCOMES = ['ok', 'denied', 'error'];
 

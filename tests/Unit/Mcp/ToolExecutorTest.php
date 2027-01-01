@@ -170,14 +170,14 @@ final class ToolExecutorTest extends TestCase
                 return [['id' => 'e1', 'calendar_id' => $calendarId, 'title' => 'Synthetic']];
             }
 
-            public function searchEvents(string $query, ?string $calendarId, int $limit, int $offset, ?string $start = null, ?string $end = null): array
+            public function searchEvents(string $query, string|array|null $calendarId, int $limit, int $offset, ?string $start = null, ?string $end = null): array
             {
                 return [['id' => 'e1', 'calendar_id' => $calendarId ?? 'cal1', 'title' => $query]];
             }
 
             public function getEvent(string $calendarId, string $eventId): ?array
             {
-                return ['id' => $eventId, 'calendar_id' => $calendarId, 'title' => 'Synthetic'];
+                return ['id' => $eventId, 'calendar_id' => $calendarId, 'title' => 'Synthetic', 'start' => '2026-01-01T10:00:00+00:00', 'end' => '2026-01-01T11:00:00+00:00', 'all_day' => false, 'location' => '', 'description' => ''];
             }
 
             public function createEvent(string $calendarId, array $data): ?array
@@ -206,7 +206,7 @@ final class ToolExecutorTest extends TestCase
                 return [['id' => '9', 'name' => 'Synthetic', 'book_id' => $bookId]];
             }
 
-            public function searchContacts(string $query, ?string $bookId, int $limit, int $offset): array
+            public function searchContacts(string $query, string|array|null $bookId, int $limit, int $offset): array
             {
                 return [['id' => '9', 'name' => $query, 'book_id' => $bookId ?? 'book1']];
             }

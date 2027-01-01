@@ -174,76 +174,7 @@ final class ToolExecutor
             )),
             'delete_contact' => ['deleted' => $this->contacts->deleteContact((string) $args['contact_id'], $scopes)],
 
-            'list_calendars' => ['calendars' => $this->calendar->listCalendars($scopes, $hiddenCalendars)],
-            'list_events' => ['events' => $this->calendar->listEvents(
-                (string) $args['calendar_id'],
-                $scopes,
-                $hiddenCalendars,
-                isset($args['limit']) ? (int) $args['limit'] : 25,
-                isset($args['offset']) ? (int) $args['offset'] : 0,
-                isset($args['start']) && is_string($args['start']) && $args['start'] !== ''
-                    ? (string) $args['start'] : null,
-                isset($args['end']) && is_string($args['end']) && $args['end'] !== ''
-                    ? (string) $args['end'] : null
-            )],
-            'search_events' => ['events' => $this->calendar->searchEvents(
-                (string) $args['query'],
-                isset($args['calendar_id']) && is_string($args['calendar_id']) && $args['calendar_id'] !== ''
-                    ? (string) $args['calendar_id'] : null,
-                $scopes,
-                $hiddenCalendars,
-                isset($args['limit']) ? (int) $args['limit'] : 25,
-                isset($args['offset']) ? (int) $args['offset'] : 0,
-                isset($args['start']) && is_string($args['start']) && $args['start'] !== ''
-                    ? (string) $args['start'] : null,
-                isset($args['end']) && is_string($args['end']) && $args['end'] !== ''
-                    ? (string) $args['end'] : null
-            )],
-            'get_event' => $this->calendarEvent($this->calendar->getEvent(
-                (string) $args['calendar_id'],
-                (string) $args['event_id'],
-                $scopes,
-                $hiddenCalendars
-            )),
-            'create_event' => $this->calendarEvent($this->calendar->createEvent(
-                (string) $args['calendar_id'],
-                $args,
-                $scopes,
-                $hiddenCalendars
-            )),
-            'update_event' => $this->calendarEvent($this->calendar->updateEvent(
-                (string) $args['calendar_id'],
-                (string) $args['event_id'],
-                $args,
-                $scopes,
-                $hiddenCalendars
-            )),
-            'delete_event' => ['deleted' => $this->calendar->deleteEvent(
-                (string) $args['calendar_id'],
-                (string) $args['event_id'],
-                $scopes,
-                $hiddenCalendars
-            )],
-
-            'list_address_books' => ['address_books' => $this->directory->listBooks($scopes, $hiddenAddressBooks)],
-            'list_address_book_contacts' => ['contacts' => $this->directory->listBookContacts(
-                (string) $args['book_id'],
-                $scopes,
-                $hiddenAddressBooks,
-                isset($args['limit']) ? (int) $args['limit'] : 25,
-                isset($args['offset']) ? (int) $args['offset'] : 0
-            )],
-            'search_address_books' => ['contacts' => $this->directory->searchBooks(
-                (string) $args['query'],
-                isset($args['book_id']) && is_string($args['book_id']) && $args['book_id'] !== ''
-                    ? (string) $args['book_id'] : null,
-                $scopes,
-                $hiddenAddressBooks,
-                isset($args['limit']) ? (int) $args['limit'] : 25,
-                isset($args['offset']) ? (int) $args['offset'] : 0
-            )],
-
-            default => throw new InvalidArgumentException("Unknown tool: {$name}"),
+            default => $this->dispatchExtended($name, $args, $ctx),
         };
     }
 
@@ -374,5 +305,131 @@ final class ToolExecutor
         }
 
         return $out;
+    }
+
+    /**
+     * @param array<string, mixed> $args
+     * @return array<string, mixed>
+     */
+    private function dispatchExtended(string $name, array $args, ToolContext $ctx): array
+    {
+        $calendarTools = [
+            'list_calendars', 'list_events', 'search_events', 'get_event',
+            'create_event', 'update_event', 'delete_event',
+        ];
+        if (in_array($name, $calendarTools, true)) {
+            return $this->dispatchCalendar($name, $args, $ctx);
+        }
+        if (in_array($name, ['list_address_books', 'list_address_book_contacts', 'search_address_books'], true)) {
+            return $this->dispatchDirectory($name, $args, $ctx);
+        }
+
+        throw new InvalidArgumentException("Unknown tool: {$name}");
+    }
+
+    /**
+     * @param array<string, mixed> $args
+     * @return array<string, mixed>
+     */
+    private function dispatchCalendar(string $name, array $args, ToolContext $ctx): array
+    {
+        $scopes = $ctx->scopes;
+        $hidden = $ctx->hiddenCalendars;
+        $result = match ($name) {
+            'list_calendars' => ['calendars' => $this->calendar->listCalendars($scopes, $hidden)],
+            'list_events' => ['events' => $this->calendar->listEvents(
+                (string) $args['calendar_id'],
+                $scopes,
+                $hidden,
+                isset($args['limit']) ? (int) $args['limit'] : 25,
+                isset($args['offset']) ? (int) $args['offset'] : 0,
+                $this->stringOrNull($args['start'] ?? null),
+                $this->stringOrNull($args['end'] ?? null)
+            )],
+            'search_events' => ['events' => $this->calendar->searchEvents(
+                (string) $args['query'],
+                $this->stringOrNull($args['calendar_id'] ?? null),
+                $scopes,
+                $hidden,
+                isset($args['limit']) ? (int) $args['limit'] : 25,
+                isset($args['offset']) ? (int) $args['offset'] : 0,
+                [
+                    'start' => $this->stringOrNull($args['start'] ?? null),
+                    'end' => $this->stringOrNull($args['end'] ?? null),
+                ]
+            )],
+            'get_event' => $this->calendarEvent($this->calendar->getEvent(
+                (string) $args['calendar_id'],
+                (string) $args['event_id'],
+                $scopes,
+                $hidden
+            )),
+            'create_event' => $this->calendarEvent($this->calendar->createEvent(
+                (string) $args['calendar_id'],
+                $args,
+                $scopes,
+                $hidden
+            )),
+            'update_event' => $this->calendarEvent($this->calendar->updateEvent(
+                (string) $args['calendar_id'],
+                (string) $args['event_id'],
+                $args,
+                $scopes,
+                $hidden
+            )),
+            'delete_event' => ['deleted' => $this->calendar->deleteEvent(
+                (string) $args['calendar_id'],
+                (string) $args['event_id'],
+                $scopes,
+                $hidden
+            )],
+            default => ['error' => 'calendar_not_permitted'],
+        };
+        if (
+            in_array($name, ['create_event', 'update_event'], true)
+            && !isset($result['error'])
+            || $name === 'delete_event' && ($result['deleted'] ?? false) === true
+        ) {
+            $this->activity->record($ctx->userId, 'calendar', 'ok');
+        }
+
+        return $result;
+    }
+
+    /**
+     * @param array<string, mixed> $args
+     * @return array<string, mixed>
+     */
+    private function dispatchDirectory(string $name, array $args, ToolContext $ctx): array
+    {
+        $scopes = $ctx->scopes;
+        $hidden = $ctx->hiddenAddressBooks;
+        $result = match ($name) {
+            'list_address_books' => ['address_books' => $this->directory->listBooks($scopes, $hidden)],
+            'list_address_book_contacts' => ['contacts' => $this->directory->listBookContacts(
+                (string) $args['book_id'],
+                $scopes,
+                $hidden,
+                isset($args['limit']) ? (int) $args['limit'] : 25,
+                isset($args['offset']) ? (int) $args['offset'] : 0
+            )],
+            'search_address_books' => ['contacts' => $this->directory->searchBooks(
+                (string) $args['query'],
+                $this->stringOrNull($args['book_id'] ?? null),
+                $scopes,
+                $hidden,
+                isset($args['limit']) ? (int) $args['limit'] : 25,
+                isset($args['offset']) ? (int) $args['offset'] : 0
+            )],
+            default => ['contacts' => []],
+        };
+        $this->activity->record($ctx->userId, 'contacts.directory', 'ok');
+
+        return $result;
+    }
+
+    private function stringOrNull(mixed $value): ?string
+    {
+        return is_string($value) && $value !== '' ? $value : null;
     }
 }

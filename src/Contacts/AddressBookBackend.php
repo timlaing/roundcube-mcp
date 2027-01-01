@@ -23,5 +23,9 @@ interface AddressBookBackend
     /**
      * @return list<array<string, mixed>>
      */
-    public function searchContacts(string $query, ?string $bookId, int $limit, int $offset): array;
+    /**
+     * @param string|array<int, string>|null $bookId
+     * @return list<array<string, mixed>>
+     */
+    public function searchContacts(string $query, string|array|null $bookId, int $limit, int $offset): array;
 }

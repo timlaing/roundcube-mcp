@@ -18,7 +18,7 @@ class rcube_addressbook // NOSONAR - upstream API
     {
     }
 
-    public function search(string $field, string $value, int $mode = 1): rcube_addressbook_results // NOSONAR - upstream API
+    public function search(mixed $field, string $value, int $mode = 1): rcube_addressbook_results // NOSONAR - upstream API
     {
     }
 

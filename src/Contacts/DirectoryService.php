@@ -69,9 +69,15 @@ final class DirectoryService
      * @param list<string> $hidden
      * @return list<array<string, mixed>>
      */
+    /**
+     * @param string|array<int, string>|null $bookId
+     * @param list<string> $scopes
+     * @param list<string> $hidden
+     * @return list<array<string, mixed>>
+     */
     public function searchBooks(
         string $query,
-        ?string $bookId,
+        string|array|null $bookId,
         array $scopes,
         array $hidden,
         int $limit = 25,
@@ -81,14 +87,40 @@ final class DirectoryService
         if (
             !$this->readAllowed($scopes)
             || $clean === ''
-            || ($bookId !== null && !$this->bookAllowed($bookId, $hidden))
         ) {
+            return [];
+        }
+
+        $permitted = [];
+        if (is_string($bookId)) {
+            if (!$this->bookAllowed($bookId, $hidden)) {
+                return [];
+            }
+            $permitted[] = $bookId;
+        } elseif (is_array($bookId)) {
+            foreach ($bookId as $id) {
+                if ($this->bookAllowed($id, $hidden)) {
+                    $permitted[] = $id;
+                }
+            }
+            if ($permitted === []) {
+                return [];
+            }
+        } else {
+            foreach ($this->backend->listBooks() as $book) {
+                $id = (string) ($book['id'] ?? '');
+                if ($this->bookAllowed($id, $hidden)) {
+                    $permitted[] = $id;
+                }
+            }
+        }
+        if ($permitted === []) {
             return [];
         }
 
         return $this->backend->searchContacts(
             mb_substr($clean, 0, 200),
-            $bookId,
+            count($permitted) === 1 ? $permitted[0] : $permitted,
             $this->boundLimit($limit),
             max(0, $offset)
         );

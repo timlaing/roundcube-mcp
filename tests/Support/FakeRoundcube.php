@@ -474,7 +474,7 @@ namespace {
             return new rcube_addressbook_results($this->records);
         }
 
-        public function search(string $field, string $value, int $mode = 1): rcube_addressbook_results
+        public function search(mixed $field, string $value, int $mode = 1): rcube_addressbook_results
         {
             return new rcube_addressbook_results($this->records);
         }
@@ -525,10 +525,13 @@ namespace {
         public string $task = '';
         public rcube_user_stub $user;
         public mixed $config = null;
+        public mixed $plugins = null;
         public mixed $output = null;
         public rcube_smtp $smtp;
         public rcube_imap $storage;
         public ?rcube_addressbook $book = null;
+        /** @var array<string, array<string, mixed>> */
+        public array $sources = [];
         public bool $loginOk = true;
         /** @var array{user: string, password: string, host: string}|null */
         public ?array $lastLogin = null;
@@ -557,9 +560,15 @@ namespace {
             return $this->storage;
         }
 
-        public function get_address_book(int|string $id, bool $writable = false): ?rcube_addressbook
+        public function get_address_book(int|string $id, bool $writable = false, bool $fallback = true): ?rcube_addressbook
         {
             return $this->book ??= new rcube_addressbook();
+        }
+
+        /** @return array<string, array<string, mixed>> */
+        public function get_address_sources(bool $writeable = false, bool $skip_hidden = false): array
+        {
+            return $this->sources;
         }
 
         public function smtp_init(bool $use_submit_conn = false): void

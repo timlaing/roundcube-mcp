@@ -50,14 +50,18 @@ final class NativeCalendarBackend implements CalendarBackend
     ): array {
         $driver = $this->driver();
         $range = $this->range($start, $end);
-        $raw = $driver->load_events($range[0], $range[1], null, [$calendarId], false);
+        $raw = $driver->load_events($range[0], $range[1], null, [$calendarId], true);
 
         return $this->collect($raw, $calendarId, null, $limit, $offset);
     }
 
+    /**
+     * @param string|array<int, string>|null $calendarId
+     * @return list<array<string, mixed>>
+     */
     public function searchEvents(
         string $query,
-        ?string $calendarId,
+        string|array|null $calendarId,
         int $limit,
         int $offset,
         ?string $start = null,
@@ -65,10 +69,16 @@ final class NativeCalendarBackend implements CalendarBackend
     ): array {
         $driver = $this->driver();
         $range = $this->range($start, $end);
-        $calendars = $calendarId === null ? null : [$calendarId];
-        $raw = $driver->load_events($range[0], $range[1], $query, $calendars, false);
+        if (is_array($calendarId)) {
+            $calendars = $calendarId;
+        } elseif (is_string($calendarId)) {
+            $calendars = [$calendarId];
+        } else {
+            $calendars = null;
+        }
+        $raw = $driver->load_events($range[0], $range[1], $query, $calendars, true);
 
-        return $this->collect($raw, $calendarId, $query, $limit, $offset);
+        return $this->collect($raw, is_string($calendarId) ? $calendarId : null, $query, $limit, $offset);
     }
 
     public function getEvent(string $calendarId, string $eventId): ?array
@@ -92,8 +102,8 @@ final class NativeCalendarBackend implements CalendarBackend
         $native = [
             'calendar' => $calendarId,
             'title' => (string) ($data['title'] ?? ''),
-            'start' => new DateTimeImmutable((string) ($data['start'] ?? '')),
-            'end' => new DateTimeImmutable((string) ($data['end'] ?? '')),
+            'start' => new \DateTime((string) ($data['start'] ?? '')),
+            'end' => new \DateTime((string) ($data['end'] ?? '')),
             'allday' => (bool) ($data['all_day'] ?? false),
         ];
         foreach (['description', 'location'] as $field) {
@@ -101,6 +111,8 @@ final class NativeCalendarBackend implements CalendarBackend
                 $native[$field] = $data[$field];
             }
         }
+
+        $native['uid'] = bin2hex(random_bytes(8)) . '@roundcube-mcp';
 
         $id = $driver->new_event($native);
         if ($id === false || $id === null || $id === '') {
@@ -114,29 +126,56 @@ final class NativeCalendarBackend implements CalendarBackend
     {
         $driver = $this->driver();
         $current = $driver->get_event(['id' => $eventId, 'calendar' => $calendarId]);
-        if (!is_array($current)) {
+        $native = is_array($current) ? $this->nativeUpdate($current, $calendarId, $eventId, $data) : null;
+        if ($native === null) {
             return null;
         }
+
+        return $driver->edit_event($native) === false ? null : $this->getEvent($calendarId, $eventId);
+    }
+
+    /**
+     * @param array<string, mixed> $current
+     * @param array<string, mixed> $data
+     * @return array<string, mixed>|null
+     */
+    private function nativeUpdate(array $current, string $calendarId, string $eventId, array $data): ?array
+    {
         $existing = $this->normalizeEvent($current);
         if ($existing === null || $existing['calendar_id'] !== $calendarId || $existing['id'] !== $eventId) {
             return null;
         }
 
-        $native = [
+        return [
             'id' => $eventId,
             'calendar' => $calendarId,
-            'title' => (string) ($data['title'] ?? $existing['title']),
-            'start' => new DateTimeImmutable((string) ($data['start'] ?? $existing['start'])),
-            'end' => new DateTimeImmutable((string) ($data['end'] ?? $existing['end'])),
-            'allday' => isset($data['all_day']) ? (bool) $data['all_day'] : (bool) $existing['all_day'],
-            'description' => (string) ($data['description'] ?? $existing['description']),
-            'location' => (string) ($data['location'] ?? $existing['location']),
+            'uid' => isset($current['uid']) && is_string($current['uid']) && $current['uid'] !== ''
+                ? $current['uid']
+                : bin2hex(random_bytes(8)) . '@roundcube-mcp',
+            'title' => isset($data['title']) && is_string($data['title'])
+                ? (string) $data['title']
+                : (string) ($current['title'] ?? ''),
+            'start' => new \DateTime($this->nativeDate($data['start'] ?? null, $current['start'] ?? null)),
+            'end' => new \DateTime($this->nativeDate($data['end'] ?? null, $current['end'] ?? null)),
+            'allday' => isset($data['all_day'])
+                ? (bool) $data['all_day']
+                : (bool) ($current['allday'] ?? false),
+            'description' => isset($data['description']) && is_string($data['description'])
+                ? (string) $data['description']
+                : (string) ($current['description'] ?? ''),
+            'location' => isset($data['location']) && is_string($data['location'])
+                ? (string) $data['location']
+                : (string) ($current['location'] ?? ''),
         ];
-        if ($driver->edit_event($native) === false) {
-            return null;
+    }
+
+    private function nativeDate(mixed $override, mixed $current): string
+    {
+        if (is_string($override) && $override !== '') {
+            return $override;
         }
 
-        return $this->getEvent($calendarId, $eventId);
+        return $current instanceof \DateTimeInterface ? $current->format(DATE_ATOM) : (string) $current;
     }
 
     public function deleteEvent(string $calendarId, string $eventId): bool
@@ -158,21 +197,22 @@ final class NativeCalendarBackend implements CalendarBackend
         }
 
         $calendar = $plugins->get_plugin('calendar');
-        if (
-            !$calendar instanceof \calendar
-            || !isset($calendar->driver)
-            || !$calendar->driver instanceof \calendar_driver
-        ) {
+        if (!$calendar instanceof \calendar) {
+            throw new PluginException('Native Calendar plugin is unavailable.');
+        }
+
+        $driver = $calendar->driver;
+        if (!$driver instanceof \calendar_driver) {
             throw new PluginException('Native Calendar plugin driver is unavailable.');
         }
 
         foreach (['list_calendars', 'load_events', 'get_event', 'new_event', 'edit_event', 'remove_event'] as $method) {
-            if (!method_exists($calendar->driver, $method)) {
+            if (!method_exists($driver, $method)) {
                 throw new PluginException('Native Calendar plugin driver is incomplete.');
             }
         }
 
-        return $calendar->driver;
+        return $driver;
     }
 
     /**

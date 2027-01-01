@@ -20,6 +20,7 @@ final class CalendarService
 {
     private const MAX_SPAN_SECONDS = 366 * 86400;
     private const VIRTUAL_BIRTHDAYS = '__bdays__';
+    private const TEXT_FIELDS = ['title' => 255, 'location' => 255, 'description' => 4000];
 
     public function __construct(
         private readonly CalendarBackend $backend,
@@ -42,10 +43,9 @@ final class CalendarService
         $out = [];
         foreach ($this->backend->listCalendars() as $calendar) {
             $id = (string) ($calendar['id'] ?? '');
-            if (!$this->calendarAllowed($id, $hidden)) {
-                continue;
+            if ($this->calendarAllowed($id, $hidden)) {
+                $out[] = $calendar;
             }
-            $out[] = $calendar;
         }
 
         return $out;
@@ -69,11 +69,8 @@ final class CalendarService
             return [];
         }
         $range = $this->validRange($start, $end);
-        if ($range === null) {
-            return [];
-        }
 
-        return $this->backend->listEvents(
+        return $range === null ? [] : $this->backend->listEvents(
             $calendarId,
             $this->boundLimit($limit),
             max(0, $offset),
@@ -83,40 +80,39 @@ final class CalendarService
     }
 
     /**
+     * @param string|array<int, string>|null $calendarId
      * @param list<string> $scopes
      * @param list<string> $hidden
+     * @param array{start?: ?string, end?: ?string} $range
      * @return list<array<string, mixed>>
      */
     public function searchEvents(
         string $query,
-        ?string $calendarId,
+        string|array|null $calendarId,
         array $scopes,
         array $hidden,
         int $limit = 25,
         int $offset = 0,
-        ?string $start = null,
-        ?string $end = null
+        array $range = []
     ): array {
         $cleanQuery = trim($query);
-        if (
-            !$this->readAllowed($scopes)
-            || $cleanQuery === ''
-            || ($calendarId !== null && !$this->calendarAllowed($calendarId, $hidden))
-        ) {
+        if (!$this->readAllowed($scopes) || $cleanQuery === '') {
             return [];
         }
-        $range = $this->validRange($start, $end);
-        if ($range === null) {
+
+        $permitted = $this->permittedCalendars($calendarId, $hidden);
+        $bounds = $this->validRange($range['start'] ?? null, $range['end'] ?? null);
+        if ($permitted === [] || $bounds === null) {
             return [];
         }
 
         return $this->backend->searchEvents(
             mb_substr($cleanQuery, 0, 200),
-            $calendarId,
+            count($permitted) === 1 ? $permitted[0] : $permitted,
             $this->boundLimit($limit),
             max(0, $offset),
-            $range[0],
-            $range[1]
+            $bounds[0],
+            $bounds[1]
         );
     }
 
@@ -150,11 +146,8 @@ final class CalendarService
             return null;
         }
         $clean = $this->cleanEventData($data, true);
-        if ($clean === null) {
-            return null;
-        }
 
-        return $this->backend->createEvent($calendarId, $clean);
+        return $clean === null ? null : $this->backend->createEvent($calendarId, $clean);
     }
 
     /**
@@ -178,11 +171,12 @@ final class CalendarService
             return null;
         }
         $clean = $this->cleanEventData($data, false);
-        if ($clean === null) {
-            return null;
+        $current = $clean === null ? null : $this->getEvent($calendarId, $eventId, $scopes, $hidden);
+        if ($current !== null && !$this->validMergedInterval($clean, $current)) {
+            $current = null;
         }
 
-        return $this->backend->updateEvent($calendarId, $eventId, $clean);
+        return $current === null ? null : $this->backend->updateEvent($calendarId, $eventId, $clean);
     }
 
     /**
@@ -211,6 +205,33 @@ final class CalendarService
             && $calendarId !== self::VIRTUAL_BIRTHDAYS
             && !in_array($calendarId, $hidden, true)
             && !in_array($calendarId, $this->config->hiddenCalendars(), true);
+    }
+
+    /**
+     * @param string|array<int, string>|null $calendarId
+     * @param list<string> $hidden
+     * @return list<string>
+     */
+    private function permittedCalendars(string|array|null $calendarId, array $hidden): array
+    {
+        if (is_string($calendarId)) {
+            return $this->calendarAllowed($calendarId, $hidden) ? [$calendarId] : [];
+        }
+        $candidates = $calendarId;
+        if ($candidates === null) {
+            $candidates = [];
+            foreach ($this->backend->listCalendars() as $calendar) {
+                $candidates[] = (string) ($calendar['id'] ?? '');
+            }
+        }
+        $permitted = [];
+        foreach ($candidates as $id) {
+            if ($this->calendarAllowed($id, $hidden)) {
+                $permitted[] = $id;
+            }
+        }
+
+        return $permitted;
     }
 
     /**
@@ -250,14 +271,12 @@ final class CalendarService
      */
     private function cleanEventData(array $data, bool $create): ?array
     {
-        $clean = [];
-        foreach (['title' => 255, 'location' => 255, 'description' => 4000] as $field => $max) {
-            if (isset($data[$field]) && is_string($data[$field])) {
-                $clean[$field] = mb_substr(trim(strip_tags($data[$field])), 0, $max);
-            } elseif ($create) {
-                $clean[$field] = '';
-            }
+        $clean = $this->cleanTextFields($data, $create);
+        $dates = $this->cleanDates($data);
+        if ($dates === null) {
+            return null;
         }
+        $clean = array_merge($clean, $dates);
 
         if (isset($data['all_day'])) {
             if (!is_bool($data['all_day'])) {
@@ -266,36 +285,28 @@ final class CalendarService
             $clean['all_day'] = $data['all_day'];
         }
 
-        foreach (['start', 'end'] as $field) {
-            if (isset($data[$field])) {
-                if (!is_string($data[$field]) || $this->parseDate($data[$field]) === null) {
-                    return null;
-                }
-                $clean[$field] = $data[$field];
-            }
-        }
-
         if ($create) {
-            if (
-                ($clean['title'] ?? '') === ''
-                || !isset($clean['start'], $clean['end'])
-            ) {
-                return null;
-            }
-        } elseif ($clean === []) {
-            return null;
+            return ($clean['title'] ?? '') !== ''
+                && isset($clean['start'], $clean['end'])
+                && $this->spanValid($clean['start'], $clean['end'])
+                ? $clean : null;
         }
 
-        if (isset($clean['start'], $clean['end'])) {
-            $start = $this->parseDate($clean['start']);
-            $end = $this->parseDate($clean['end']);
-            if (
-                $start === null
-                || $end === null
-                || $end < $start
-                || $end->getTimestamp() - $start->getTimestamp() > self::MAX_SPAN_SECONDS
-            ) {
-                return null;
+        return $clean === [] ? null : $clean;
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     * @return array<string, mixed>
+     */
+    private function cleanTextFields(array $data, bool $create): array
+    {
+        $clean = [];
+        foreach (self::TEXT_FIELDS as $field => $max) {
+            if (isset($data[$field]) && is_string($data[$field])) {
+                $clean[$field] = mb_substr(trim(strip_tags($data[$field])), 0, $max);
+            } elseif ($create) {
+                $clean[$field] = '';
             }
         }
 
@@ -303,40 +314,69 @@ final class CalendarService
     }
 
     /**
+     * @param array<string, mixed> $data
+     * @return array<string, string>|null
+     */
+    private function cleanDates(array $data): ?array
+    {
+        $clean = [];
+        foreach (['start', 'end'] as $field) {
+            if (!isset($data[$field])) {
+                continue;
+            }
+            if (!is_string($data[$field]) || $this->parseDate($data[$field]) === null) {
+                return null;
+            }
+            $clean[$field] = $data[$field];
+        }
+
+        return $clean;
+    }
+
+    /**
+     * @param array<string, mixed> $clean
+     * @param array<string, mixed> $current
+     */
+    private function validMergedInterval(array $clean, array $current): bool
+    {
+        $start = isset($clean['start']) && is_string($clean['start']) ? $clean['start'] : (string) $current['start'];
+        $end = isset($clean['end']) && is_string($clean['end']) ? $clean['end'] : (string) $current['end'];
+
+        return $this->spanValid($start, $end);
+    }
+
+    private function spanValid(string $start, string $end): bool
+    {
+        $from = $this->parseDate($start);
+        $to = $this->parseDate($end);
+
+        return $from !== null
+            && $to !== null
+            && $to >= $from
+            && $to->getTimestamp() - $from->getTimestamp() <= self::MAX_SPAN_SECONDS;
+    }
+
+    /**
      * @return array{?string, ?string}|null
      */
     private function validRange(?string $start, ?string $end): ?array
     {
-        $from = null;
-        $to = null;
-        if ($start !== null) {
-            $from = $this->parseDate($start);
-            if ($from === null) {
-                return null;
-            }
-        }
-        if ($end !== null) {
-            $to = $this->parseDate($end);
-            if ($to === null) {
-                return null;
-            }
-        }
-        if (
-            $from !== null
-            && $to !== null
-            && ($to < $from || $to->getTimestamp() - $from->getTimestamp() > self::MAX_SPAN_SECONDS)
-        ) {
+        $from = $start !== null ? $this->parseDate($start) : new DateTimeImmutable('now');
+        $to = $end !== null ? $this->parseDate($end) : ($from === null ? null : $from->modify('+30 days'));
+        if ($from === null || $to === null || !$this->spanValid($from->format(DATE_ATOM), $to->format(DATE_ATOM))) {
             return null;
         }
 
-        return [$start, $end];
+        return [$from->format(DATE_ATOM), $to->format(DATE_ATOM)];
     }
 
     private function parseDate(string $value): ?DateTimeImmutable
     {
         if (
-            strlen($value) > 32
-            || preg_match('/^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2})?(?:Z|[+-]\d{2}:\d{2})?)?$/', $value) !== 1
+            strlen($value) < 10
+            || strlen($value) > 32
+            || preg_match('/^\d{4}-\d{2}-\d{2}/', $value) !== 1
+            || (strlen($value) > 10 && $value[10] !== 'T')
         ) {
             return null;
         }
