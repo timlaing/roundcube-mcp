@@ -127,6 +127,38 @@ final class GrantPolicy
     }
 
     /**
+     * Resolve the permitted resource IDs from an optional caller selection,
+     * an explicit allowed predicate and (when unselected) an enumeration callback.
+     *
+     * @param string|array<int, string>|null $selected
+     * @param callable(string): bool $allowed
+     * @param (callable(): list<string>)|null $all
+     * @return list<string>
+     */
+    public static function permittedResources(
+        string|array|null $selected,
+        callable $allowed,
+        ?callable $all = null
+    ): array {
+        $candidates = [];
+        if (is_string($selected)) {
+            $candidates = [$selected];
+        } elseif (is_array($selected)) {
+            $candidates = $selected;
+        } elseif ($all !== null) {
+            $candidates = $all();
+        }
+        $permitted = [];
+        foreach ($candidates as $id) {
+            if ($allowed($id)) {
+                $permitted[] = $id;
+            }
+        }
+
+        return $permitted;
+    }
+
+    /**
      * Whether a write operation is permitted given current config and scopes.
      *
      * @param list<string> $scopes

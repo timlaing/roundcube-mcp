@@ -172,8 +172,14 @@ final class CalendarService
         }
         $clean = $this->cleanEventData($data, false);
         $current = $clean === null ? null : $this->getEvent($calendarId, $eventId, $scopes, $hidden);
-        if ($current !== null && !$this->validMergedInterval($clean, $current)) {
-            $current = null;
+        if ($current !== null) {
+            $start = isset($clean['start']) && is_string($clean['start'])
+                ? $clean['start']
+                : (string) $current['start'];
+            $end = isset($clean['end']) && is_string($clean['end']) ? $clean['end'] : (string) $current['end'];
+            if (!$this->spanValid($start, $end)) {
+                $current = null;
+            }
         }
 
         return $current === null ? null : $this->backend->updateEvent($calendarId, $eventId, $clean);
@@ -214,24 +220,14 @@ final class CalendarService
      */
     private function permittedCalendars(string|array|null $calendarId, array $hidden): array
     {
-        if (is_string($calendarId)) {
-            return $this->calendarAllowed($calendarId, $hidden) ? [$calendarId] : [];
-        }
-        $candidates = $calendarId;
-        if ($candidates === null) {
-            $candidates = [];
-            foreach ($this->backend->listCalendars() as $calendar) {
-                $candidates[] = (string) ($calendar['id'] ?? '');
-            }
-        }
-        $permitted = [];
-        foreach ($candidates as $id) {
-            if ($this->calendarAllowed($id, $hidden)) {
-                $permitted[] = $id;
-            }
-        }
-
-        return $permitted;
+        return GrantPolicy::permittedResources(
+            $calendarId,
+            fn (string $id): bool => $this->calendarAllowed($id, $hidden),
+            fn (): array => array_map(
+                static fn (array $calendar): string => (string) ($calendar['id'] ?? ''),
+                $this->backend->listCalendars()
+            )
+        );
     }
 
     /**
@@ -286,13 +282,18 @@ final class CalendarService
         }
 
         if ($create) {
-            return ($clean['title'] ?? '') !== ''
-                && isset($clean['start'], $clean['end'])
-                && $this->spanValid($clean['start'], $clean['end'])
-                ? $clean : null;
+            if (
+                ($clean['title'] ?? '') === ''
+                || !isset($clean['start'], $clean['end'])
+                || !$this->spanValid($clean['start'], $clean['end'])
+            ) {
+                return null;
+            }
+        } elseif ($clean === []) {
+            return null;
         }
 
-        return $clean === [] ? null : $clean;
+        return $clean;
     }
 
     /**
@@ -333,18 +334,6 @@ final class CalendarService
         return $clean;
     }
 
-    /**
-     * @param array<string, mixed> $clean
-     * @param array<string, mixed> $current
-     */
-    private function validMergedInterval(array $clean, array $current): bool
-    {
-        $start = isset($clean['start']) && is_string($clean['start']) ? $clean['start'] : (string) $current['start'];
-        $end = isset($clean['end']) && is_string($clean['end']) ? $clean['end'] : (string) $current['end'];
-
-        return $this->spanValid($start, $end);
-    }
-
     private function spanValid(string $start, string $end): bool
     {
         $from = $this->parseDate($start);
@@ -362,7 +351,12 @@ final class CalendarService
     private function validRange(?string $start, ?string $end): ?array
     {
         $from = $start !== null ? $this->parseDate($start) : new DateTimeImmutable('now');
-        $to = $end !== null ? $this->parseDate($end) : ($from === null ? null : $from->modify('+30 days'));
+        $to = null;
+        if ($end !== null) {
+            $to = $this->parseDate($end);
+        } elseif ($from !== null) {
+            $to = $from->modify('+30 days');
+        }
         if ($from === null || $to === null || !$this->spanValid($from->format(DATE_ATOM), $to->format(DATE_ATOM))) {
             return null;
         }

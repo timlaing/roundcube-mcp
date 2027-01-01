@@ -51,8 +51,6 @@ final class ToolExecutor
         $scopes = $ctx->scopes;
         $allowed = $ctx->allowedFolders;
         $hidden = $ctx->hiddenFolders;
-        $hiddenCalendars = $ctx->hiddenCalendars;
-        $hiddenAddressBooks = $ctx->hiddenAddressBooks;
 
         return match ($name) {
             'list_folders' => ['folders' => $this->folders->listFolders($allowed, $hidden)],

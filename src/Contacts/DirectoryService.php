@@ -91,29 +91,7 @@ final class DirectoryService
             return [];
         }
 
-        $permitted = [];
-        if (is_string($bookId)) {
-            if (!$this->bookAllowed($bookId, $hidden)) {
-                return [];
-            }
-            $permitted[] = $bookId;
-        } elseif (is_array($bookId)) {
-            foreach ($bookId as $id) {
-                if ($this->bookAllowed($id, $hidden)) {
-                    $permitted[] = $id;
-                }
-            }
-            if ($permitted === []) {
-                return [];
-            }
-        } else {
-            foreach ($this->backend->listBooks() as $book) {
-                $id = (string) ($book['id'] ?? '');
-                if ($this->bookAllowed($id, $hidden)) {
-                    $permitted[] = $id;
-                }
-            }
-        }
+        $permitted = $this->permittedBooks($bookId, $hidden);
         if ($permitted === []) {
             return [];
         }
@@ -123,6 +101,23 @@ final class DirectoryService
             count($permitted) === 1 ? $permitted[0] : $permitted,
             $this->boundLimit($limit),
             max(0, $offset)
+        );
+    }
+
+    /**
+     * @param string|array<int, string>|null $bookId
+     * @param list<string> $hidden
+     * @return list<string>
+     */
+    private function permittedBooks(string|array|null $bookId, array $hidden): array
+    {
+        return GrantPolicy::permittedResources(
+            $bookId,
+            fn (string $id): bool => $this->bookAllowed($id, $hidden),
+            fn (): array => array_map(
+                static fn (array $book): string => (string) ($book['id'] ?? ''),
+                $this->backend->listBooks()
+            )
         );
     }
 
